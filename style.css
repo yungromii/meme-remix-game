@@ -185,13 +185,14 @@ a { color: inherit; }
 .actions:not(:has(.finish-actions:not([hidden]), .status:not(:empty))) { display: none; }
 .finish-actions { display: grid; gap: 7px; }
 .finish-actions button, #share-url {
-  min-width: 0; min-height: 40px; padding: 7px 5px; border-radius: 8px; background: #222;
-  color: #eee; border: 1px solid #626570; font: inherit;
+  min-width: 0; min-height: 40px; padding: 7px 5px; border-radius: 8px; font: inherit;
 }
-.finish-actions button:hover { background: #313440; }
+.finish-actions button { background: #fff; color: var(--ink); border: 1px solid var(--case-edge); }
+.finish-actions button:enabled:hover { background: var(--panel); }
 .finish-actions button:disabled { opacity: .65; }
 #share-url {
   display: block; position: absolute; z-index: 2; right: 0; bottom: calc(100% + 9px);
+  background: #222; color: #eee; border: 1px solid #626570;
   width: min(260px, 50vw); padding-inline: 10px;
 }
 .status { margin: 0; font-size: 12px; color: #eee; }
