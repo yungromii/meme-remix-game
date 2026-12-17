@@ -1,10 +1,8 @@
 (() => {
   const element = id => document.getElementById(id);
   const canvas = element("preview");
-  const incoming = element("incoming");
   const options = element("options");
   const size = canvas.width;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const stages = [
     {label: "Base", group: "Heads"},
     {label: "Face", group: "Faces"},
@@ -21,15 +19,10 @@
   let selections = [null, null, null, null];
   let positions = [0, 0, 0, 0];
   let previewRevision = 0;
-  let sliding = false;
-  let queuedDirection = 0;
-  let animations = [];
-  let lastSwipe = -Infinity;
   let focusedPart = 0;
   let visiblePieces = [];
   let placedPieces = [];
   let gesture = null;
-  let visibleTiles = 0;
   const edits = new Map();
   const alphaMasks = new WeakMap();
   const unchanged = {x: 0, y: 0, scale: 1, angle: 0};
@@ -40,6 +33,13 @@
   const isDone = () => step === stages.length - 1;
   const currentPart = () => stages[step].items?.[positions[step]];
   const status = message => { element("status").textContent = message; };
+  const thumbnailObserver = new IntersectionObserver(entries => {
+    for (const {isIntersecting, target} of entries) {
+      if (!isIntersecting) continue;
+      thumbnailObserver.unobserve(target);
+      thumbnail(target.dataset.assetId).then(src => { target.src = src; }).catch(() => {});
+    }
+  }, {root: options, rootMargin: "100px 0px"});
 
   function button(label, action) {
     const control = document.createElement("button");
@@ -49,19 +49,19 @@
     return control;
   }
 
-  function thumbnail(asset) {
-    if (!thumbs.has(asset.id)) {
-      const result = library.extract(asset.id).then(image => {
+  function thumbnail(id) {
+    if (!thumbs.has(id)) {
+      const result = library.extract(id).then(image => {
         const small = document.createElement("canvas");
         const factor = Math.min(1, 180 / Math.max(image.width, image.height));
         small.width = Math.max(1, Math.round(image.width * factor));
         small.height = Math.max(1, Math.round(image.height * factor));
         small.getContext("2d").drawImage(image, 0, 0, small.width, small.height);
         return small.toDataURL();
-      }).catch(error => { thumbs.delete(asset.id); throw error; });
-      thumbs.set(asset.id, result);
+      }).catch(error => { thumbs.delete(id); throw error; });
+      thumbs.set(id, result);
     }
-    return thumbs.get(asset.id);
+    return thumbs.get(id);
   }
 
   function captionImage(image) {
@@ -223,7 +223,7 @@
   }
 
   function startEdit(event) {
-    if (event.button !== 0 || !event.isPrimary || sliding) return;
+    if (event.button !== 0 || !event.isPrimary) return;
     const point = canvasPoint(event);
     let part = placedPieces.find(piece => piece.index === focusedPart);
     let mode;
@@ -235,14 +235,12 @@
     }
     if (!mode) {
       part = partAt(point);
-      mode = part ? "move" : "swipe";
+      if (!part) return;
+      mode = "move";
     }
-    gesture = {pointer: event.pointerId, point, mode, part};
-    if (part) {
-      gesture.edit = edits.get(part.key) ?? unchanged;
-      focusedPart = part.index;
-      showPreview(visiblePieces);
-    }
+    gesture = {pointer: event.pointerId, point, mode, part, edit: edits.get(part.key) ?? unchanged};
+    focusedPart = part.index;
+    showPreview(visiblePieces);
     canvas.setPointerCapture(event.pointerId);
   }
 
@@ -268,26 +266,10 @@
     showPreview(visiblePieces);
   }
 
-  function endEdit(event) {
-    if (gesture?.pointer !== event.pointerId) return;
-    const {mode, point: start} = gesture;
-    gesture = null;
-    if (mode !== "swipe") return;
-    const point = canvasPoint(event), x = point.x - start.x, y = point.y - start.y;
-    if (Math.abs(y) >= 40 && Math.abs(y) > Math.abs(x) * 1.25) cycle(y < 0 ? 1 : -1);
-  }
-
   function previewParts() {
     const parts = [...selections];
     if (!isDone()) parts[step] = currentPart();
     return parts;
-  }
-
-  function clearSlide() {
-    for (const animation of animations) animation.cancel();
-    animations = [];
-    sliding = false;
-    incoming.hidden = true;
   }
 
   async function renderPreview() {
@@ -312,26 +294,27 @@
   function renderChoices() {
     const stage = stages[step];
     const index = positions[step];
-    const total = stage.items.length;
-    const count = Math.min(visibleTiles, total);
-    const start = Math.max(0, Math.min(index - Math.floor(count / 2), total - count));
-    const slots = Array.from({length: count}, (_, i) => start + i);
-    options.replaceChildren(...slots.map(destination => {
-      const item = stage.items[destination];
+    thumbnailObserver.disconnect();
+    options.replaceChildren(...stage.items.map((item, destination) => {
       const tile = button("", () => {
-        if (performance.now() - lastSwipe < 350) return;
-        if (destination === index) advance(currentPart());
-        else cycle(destination - index);
+        if (positions[step] === destination) return;
+        options.children[positions[step]].setAttribute("aria-pressed", "false");
+        tile.setAttribute("aria-pressed", "true");
+        positions[step] = destination;
+        element("part-name").textContent = tile.ariaLabel;
+        focusedPart = step;
+        gesture = null;
+        status("");
+        renderPreview();
       });
       tile.className = "option";
       tile.setAttribute("aria-label", item?.name ?? "No " + stage.label.toLowerCase());
       tile.setAttribute("aria-pressed", String(destination === index));
-      if (destination === index) tile.title = item ? "Confirm this part" : "Continue without this part";
       if (item) {
         const image = document.createElement("img");
         image.alt = "";
+        image.dataset.assetId = item.id;
         tile.append(image);
-        thumbnail(item).then(src => { image.src = src; }).catch(() => {});
       } else {
         const icon = document.createElement("span");
         icon.className = "none-icon";
@@ -340,13 +323,14 @@
       }
       return tile;
     }));
-    element("part-name").textContent = currentPart()?.name ?? "No " + stage.label.toLowerCase();
+    const selected = options.children[index];
+    options.scrollTop = Math.max(0, selected.offsetTop - (options.clientHeight - selected.offsetHeight) / 2);
+    element("part-name").textContent = selected.ariaLabel;
+    options.querySelectorAll("img").forEach(image => thumbnailObserver.observe(image));
   }
 
   function refresh() {
     status("");
-    clearSlide();
-    queuedDirection = 0;
     focusedPart = isDone() ? selections.findLastIndex(Boolean) : step;
     gesture = null;
     element("finish-actions").hidden = !isDone();
@@ -355,7 +339,8 @@
     element("picker").hidden = isDone();
     element("back").hidden = step === 0;
     element("restart").hidden = !isDone();
-    if (!isDone()) renderChoices();
+    if (isDone()) thumbnailObserver.disconnect();
+    else renderChoices();
     renderSteps();
     renderPreview();
   }
@@ -364,49 +349,6 @@
     if (index < 0 || index > furthest || index === step) return;
     step = index;
     refresh();
-  }
-
-  async function cycle(direction) {
-    if (isDone()) return;
-    if (sliding) {
-      queuedDirection = direction;
-      return;
-    }
-    const previous = previewParts();
-    focusedPart = step;
-    gesture = null;
-    const total = stages[step].items.length;
-    positions[step] = (positions[step] + direction + total) % total;
-    status("");
-    renderChoices();
-    if (reducedMotion.matches) return renderPreview();
-
-    const revision = ++previewRevision;
-    sliding = true;
-    try {
-      const [oldPieces, newPieces] = await Promise.all([loadParts(previous), loadParts(previewParts())]);
-      if (revision !== previewRevision) return;
-      paint(canvas, oldPieces, false);
-      paint(incoming, newPieces, false);
-      incoming.hidden = false;
-      const from = Math.sign(direction) * 100;
-      const timing = {duration: 325, easing: "cubic-bezier(.22,.68,.32,1)", fill: "both"};
-      animations = [
-        canvas.animate([{transform: "translateY(0)"}, {transform: `translateY(${-from}%)`}], timing),
-        incoming.animate([{transform: `translateY(${from}%)`}, {transform: "translateY(0)"}], timing)
-      ];
-      await Promise.all(animations.map(animation => animation.finished));
-      if (revision === previewRevision) showPreview(newPieces);
-    } catch {
-      if (revision === previewRevision) status("This part could not load. Try another one.");
-    } finally {
-      if (revision === previewRevision) {
-        clearSlide();
-        const nextDirection = queuedDirection;
-        queuedDirection = 0;
-        if (nextDirection) cycle(nextDirection);
-      }
-    }
   }
 
   function advance(part) {
@@ -492,26 +434,6 @@
     }
   }
 
-  function enableSwipe(surface) {
-    let start = null;
-    surface.addEventListener("pointerdown", event => {
-      if (event.isPrimary && event.button === 0) start = {id: event.pointerId, x: event.clientX, y: event.clientY};
-    });
-    surface.addEventListener("pointercancel", () => { start = null; });
-    surface.addEventListener("pointerup", event => {
-      if (start?.id !== event.pointerId) return;
-      const x = event.clientX - start.x;
-      const y = event.clientY - start.y;
-      start = null;
-      if (Math.abs(y) >= 28 && Math.abs(y) > Math.abs(x) * 1.25) {
-        lastSwipe = performance.now();
-        cycle(y < 0 ? 1 : -1);
-      }
-    });
-  }
-
-  element("previous").addEventListener("click", () => cycle(-1));
-  element("next").addEventListener("click", () => cycle(1));
   element("download").addEventListener("click", download);
   element("share").addEventListener("click", share);
   element("forward").addEventListener("click", () => advance(currentPart()));
@@ -525,32 +447,23 @@
     refresh();
   });
   document.addEventListener("keydown", event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || isDone()) return;
-    if (event.key === "Enter" && !event.target.closest("a, #back, #forward, #restart")){
+    if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented ||
+        event.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (event.key === "ArrowLeft") {
       event.preventDefault();
-      if (!event.repeat) advance(currentPart());
+      if (!event.repeat) goTo(step - 1);
       return;
     }
-    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    if (isDone()) return;
+    if (event.key === "ArrowRight" ||
+        (event.key === "Enter" && !event.target.closest("a, #back, #forward, #restart"))) {
       event.preventDefault();
-      cycle(event.key === "ArrowUp" ? -1 : 1);
+      if (!event.repeat) advance(currentPart());
     }
   });
   canvas.addEventListener("pointerdown", startEdit);
   canvas.addEventListener("pointermove", moveEdit);
-  canvas.addEventListener("pointerup", endEdit);
   canvas.addEventListener("lostpointercapture", () => { gesture = null; });
-  enableSwipe(element("picker"));
-  new ResizeObserver(([entry]) => {
-    if (isDone()) return;
-    const styles = getComputedStyle(options);
-    const tileHeight = parseFloat(styles.getPropertyValue("--tile-height"));
-    const gap = parseFloat(styles.rowGap);
-    const count = Math.max(1, Math.floor((entry.contentRect.height + gap) / (tileHeight + gap)));
-    if (count === visibleTiles) return;
-    visibleTiles = count;
-    renderChoices();
-  }).observe(options);
   window.addEventListener("hashchange", () => { if (openSharedRemix()) refresh(); });
   openSharedRemix();
   refresh();
