@@ -7,8 +7,8 @@
   const stages = [
     {label: "Base", group: "Heads"},
     {label: "Face", group: "Faces"},
-    {label: "Prop", group: "Props", optional: true},
-    {label: "Caption", group: "Captions", optional: true},
+    {label: "Prop", group: "Props"},
+    {label: "Caption", group: "Captions"},
     {label: "Done"},
   ];
   for (const stage of stages) {
@@ -87,7 +87,7 @@
     const placed = [];
     const fullBody = head?.asset.fullBody === true;
     const headY = fullBody ? 318 : prop ? 277 : 307;
-    const headW = head ? Math.min(402, (fullBody ? 546 : 372) * head.image.width / head.image.height) : 0;
+    const headW = head ? Math.min(402, (fullBody ? 522 : 372) * head.image.width / head.image.height) : 0;
     const headH = head ? headW * head.image.height / head.image.width : 0;
     function put(piece, x, y, width, angle = 0) {
       if (width <= 0) return;
@@ -120,9 +120,26 @@
       put(face, 360, prop ? 270 : 340, Math.min(250, 245 * face.image.width / face.image.height));
     }
     if (prop && (!head || fullBody || prop.asset.id !== "chill-body")) {
-      const width = head ? Math.min(165, 200 * prop.image.width / prop.image.height)
-        : Math.min(280, 260 * prop.image.width / prop.image.height);
-      put(prop, 360 + headW * .42, head ? headY + headH * .44 : face ? 493 : 352, width);
+      const type = prop.asset.propStyle;
+      const hair = type === "wig", makeup = type === "makeup";
+      if (head && (hair || makeup)) {
+        const [ax, ay] = head.asset.faceAnchor ?? [.5, .55];
+        const headEdit = edits.get("0:" + head.asset.id) ?? unchanged;
+        const span = head.asset.faceSpan ?? 1;
+        const ratio = hair ? 1.04 : .65;
+        const width = Math.min(headW * span * ratio, (hair ? 287 : 94) * prop.image.width / prop.image.height);
+        const axOffset = headW * (ax - .5);
+        const ayOffset = headH * (ay - .5) - width * (hair ? .29 : .14);
+        const cos = Math.cos(headEdit.angle), sin = Math.sin(headEdit.angle);
+        put(prop, 360 + headEdit.x + (axOffset * cos - ayOffset * sin) * headEdit.scale,
+          headY + headEdit.y + (axOffset * sin + ayOffset * cos) * headEdit.scale,
+          width * headEdit.scale, headEdit.angle);
+      } else {
+        const width = head ? Math.min(165, 200 * prop.image.width / prop.image.height)
+          : Math.min(280, 260 * prop.image.width / prop.image.height);
+        const direction = type === "left-hand" ? -1 : 1;
+        put(prop, 360 + direction * headW * .42, head ? headY + headH * .44 : face ? 493 : 352, width);
+      }
     }
     if (caption) put(caption, 360, 637, Math.min(486, 104 * caption.image.width / caption.image.height));
     return placed;
@@ -141,7 +158,7 @@
       context.save();
       context.translate(x, y);
       context.rotate(angle);
-      const image = part.index === 3 ? captionImage(part.image) : part.image;
+      const image = part.index === 3 && !part.asset.originalColor ? captionImage(part.image) : part.image;
       context.drawImage(image, -width / 2, -height / 2, width, height);
       context.restore();
     }
@@ -325,7 +342,6 @@
 
   function refresh() {
     status("");
-    const stage = stages[step];
     clearSlide();
     queuedDirection = 0;
     focusedPart = isDone() ? selections.findLastIndex(Boolean) : step;
@@ -335,7 +351,6 @@
     element("share-url").hidden = true;
     element("picker").hidden = isDone();
     element("back").hidden = step === 0;
-    element("skip").hidden = !stage.optional;
     element("restart").hidden = !isDone();
     if (!isDone()) renderChoices();
     renderSteps();
@@ -497,7 +512,6 @@
   element("download").addEventListener("click", download);
   element("share").addEventListener("click", share);
   element("forward").addEventListener("click", () => advance(currentPart()));
-  element("skip").addEventListener("click", () => advance(null));
   element("back").addEventListener("click", () => goTo(step - 1));
   element("restart").addEventListener("click", () => {
     step = furthest = 0;
@@ -509,7 +523,7 @@
   });
   document.addEventListener("keydown", event => {
     if (event.altKey || event.ctrlKey || event.metaKey || isDone()) return;
-    if (event.key === "Enter" && !event.target.closest("a, #back, #forward, #skip, #restart")){
+    if (event.key === "Enter" && !event.target.closest("a, #back, #forward, #restart")){
       event.preventDefault();
       if (!event.repeat) advance(currentPart());
       return;

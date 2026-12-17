@@ -66,17 +66,15 @@ a { color: inherit; }
 }
 .steps {
   position: absolute; top: 25px; left: calc(100% - 2px); z-index: 1;
-  display: grid; width: max-content; justify-items: start;
+  display: grid; width: max-content;
 }
 .steps button {
-  width: max-content; min-height: 29px; padding: 5px 8px; border: 1.5px solid #000;
-  box-shadow: inset .35px 0 #000, inset -.35px -.35px #000;
-  border-radius: 0; text-align: left; background: #e8e3f4; color: #16121d;
-  font: 700 11px ui-monospace, Menlo, monospace; text-transform: uppercase;
+  min-height: 35px; padding: 8px 13px; border: 1px solid #000;
+  border-radius: 8px; text-align: center; background: #e8e3f4; color: #16121d;
+  font: 700 12px ui-monospace, Menlo, monospace; text-transform: uppercase;
 }
-.steps button + button { border-top: 0; }
-.steps button:first-child { border-top-right-radius: 8px; }
-.steps button:last-child { border-bottom-right-radius: 8px; }
+.steps button + button { margin-top: -1px; }
+
 .steps button:disabled { background: #f4f1f7; color: #66616e; }
 .steps button[aria-current="step"] { background: var(--lime); color: #151515; }
 .steps button:enabled:hover { background: #d3c8ed; }
@@ -109,7 +107,7 @@ a { color: inherit; }
   clip-path: inset(50%); white-space: nowrap;
 }
 .outside-back, .outside-forward {
-  position: absolute; z-index: 2; top: min(76%, calc(100% - 49px)); width: 34px;
+  position: absolute; z-index: 2; top: calc(50dvh - var(--header-height) - var(--top-gap)); transform: translateY(-50%); width: 34px;
   border: 2px solid #000; background: #fff; color: #111;
 }
 .outside-back { right: calc(100% + 9px); }
@@ -127,10 +125,6 @@ a { color: inherit; }
   display: block; position: absolute; z-index: 2; inset-inline: 0; bottom: calc(100% + 9px);
   width: 100%; padding-inline: 10px;
 }
-.secondary:has(> :not([hidden])) { display: flex; justify-content: space-between; gap: 12px; min-height: 27px; margin-top: 3px; }
-.secondary:not(:has(> :not([hidden]))) { display: none; }
-.quiet { border: 0; padding: 6px 1px; background: transparent; color: var(--muted); font-size: 13px; }
-.quiet:hover { color: #fff; }
 .status { margin: 0; font-size: 12px; color: #eee; }
 .status:empty { display: none; }
 .status:not(:empty) {
@@ -150,13 +144,13 @@ a { color: inherit; }
   .wordmark { font-size: 17px; }
   .game-area {
     --header-height: 43px; --controls-min: 102px; --top-gap: 10px; --bottom-gap: 8px;
-    width: min(calc(100% - 97px), max(100px, calc(100dvh - var(--header-height)
+    width: min(calc(100% - 112px), max(100px, calc(100dvh - var(--header-height)
       - var(--controls-height, var(--controls-min)) - var(--top-gap) - var(--bottom-gap) - 4px)));
-    margin-right: 56px;
+    margin-right: 70px;
   }
   .console { border-radius: 17px; box-shadow: 4px 5px 0 #b7afca; }
   .steps { top: 20px; }
-  .steps button { min-height: 26px; padding: 4px 5px; font-size: 10px; }
+  .steps button { min-height: 30px; padding: 6px 8px; font-size: 11px; }
   .controls { padding: 7px 9px; }
   .option { height: 49px; }
   .outside-back, .outside-forward { width: 28px; height: 28px; font-size: 16px; }
