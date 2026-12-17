@@ -2,6 +2,7 @@
   const element = id => document.getElementById(id);
   const canvas = element("preview");
   const incoming = element("incoming");
+  const options = element("options");
   const size = canvas.width;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const stages = [
@@ -28,6 +29,7 @@
   let visiblePieces = [];
   let placedPieces = [];
   let gesture = null;
+  let visibleTiles = 0;
   const edits = new Map();
   const alphaMasks = new WeakMap();
   const unchanged = {x: 0, y: 0, scale: 1, angle: 0};
@@ -311,9 +313,10 @@
     const stage = stages[step];
     const index = positions[step];
     const total = stage.items.length;
-    const start = Math.max(0, Math.min(index - 1, total - 3));
-    const slots = Array.from({length: Math.min(3, total)}, (_, i) => start + i);
-    element("options").replaceChildren(...slots.map(destination => {
+    const count = Math.min(visibleTiles, total);
+    const start = Math.max(0, Math.min(index - Math.floor(count / 2), total - count));
+    const slots = Array.from({length: count}, (_, i) => start + i);
+    options.replaceChildren(...slots.map(destination => {
       const item = stage.items[destination];
       const tile = button("", () => {
         if (performance.now() - lastSwipe < 350) return;
@@ -538,6 +541,16 @@
   canvas.addEventListener("pointerup", endEdit);
   canvas.addEventListener("lostpointercapture", () => { gesture = null; });
   enableSwipe(element("picker"));
+  new ResizeObserver(([entry]) => {
+    if (isDone()) return;
+    const styles = getComputedStyle(options);
+    const tileHeight = parseFloat(styles.getPropertyValue("--tile-height"));
+    const gap = parseFloat(styles.rowGap);
+    const count = Math.max(1, Math.floor((entry.contentRect.height + gap) / (tileHeight + gap)));
+    if (count === visibleTiles) return;
+    visibleTiles = count;
+    renderChoices();
+  }).observe(options);
   window.addEventListener("hashchange", () => { if (openSharedRemix()) refresh(); });
   openSharedRemix();
   refresh();
