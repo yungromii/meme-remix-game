@@ -62,7 +62,7 @@ a { color: inherit; }
   min-width: 0; border: 1px solid var(--case-edge); border-radius: var(--frame-radius);
 }
 .display, .controls, .steps {
-  box-shadow: 3px 4px 0 #a9b3d2;
+  box-shadow: 3px 4px 3px #a9b3d2;
 }
 .display {
   display: grid; align-items: center; overflow: hidden;
