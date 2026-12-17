@@ -525,6 +525,11 @@
   canvas.addEventListener("lostpointercapture", () => { gesture = null; });
   enableSwipe(element("picker"));
   window.addEventListener("hashchange", () => { if (openSharedRemix()) refresh(); });
+  const cabinet = document.querySelector(".game-area");
+  const controls = document.querySelector(".controls");
+  new ResizeObserver(([entry]) => {
+    cabinet.style.setProperty("--controls-height", Math.ceil(entry.borderBoxSize[0].blockSize) + "px");
+  }).observe(controls);
   openSharedRemix();
   refresh();
 })();
