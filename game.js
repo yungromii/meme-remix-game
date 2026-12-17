@@ -7,15 +7,26 @@
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const armIds = ["hair-grow-left-arm", "hair-grow-right-arm"];
   const pairedArms = {id: "hair-grow-arms", name: "Grow Hair — Both Arms", group: "Props", propStyle: "paired-arms"};
+  const newParts = [
+    {id: "maga-cap", name: "MAGA Cap", group: "Props", propStyle: "cap", file: "maga-cap.webp"},
+    {id: "jagwaegam-caption", name: "자괴감 들고 괴로워", group: "Captions", originalColor: true},
+    {id: "background-white", name: "White", group: "Backgrounds"},
+    {id: "background-bikini-bottom", name: "Bikini Bottom", group: "Backgrounds", file: "bikini-bottom.webp"},
+    {id: "background-backrooms", name: "Backrooms", group: "Backgrounds", file: "backrooms.webp"},
+    {id: "background-moonlit-sea", name: "Moonlit Sea", group: "Backgrounds", file: "moonlit-sea.webp"},
+  ];
+  const newPartsById = new Map(newParts.map(part => [part.id, part]));
+  const newPartImages = new Map();
   const definitions = library.definitions.flatMap(asset => {
     if (asset.id === armIds[0]) return [pairedArms];
     return asset.id === armIds[1] ? [] : [asset];
-  });
+  }).concat(newParts);
   const stages = [
     {label: "Base", group: "Heads"},
     {label: "Face", group: "Faces"},
     {label: "Prop", group: "Props"},
     {label: "Caption", group: "Captions"},
+    {label: "Background", group: "Backgrounds"},
     {label: "Done"},
   ];
   for (const stage of stages) {
@@ -24,8 +35,10 @@
 
   let step = 0;
   let furthest = 0;
-  let selections = [null, null, null, null];
-  let positions = [0, 0, 0, 0];
+  const backgroundIndex = stages.findIndex(stage => stage.group === "Backgrounds");
+  const partCount = stages.length - 1;
+  let selections = Array(partCount).fill(null);
+  let positions = Array(partCount).fill(0);
   let previewRevision = 0;
   let slideAnimations = [];
   let focusedPart = 0;
@@ -75,6 +88,16 @@
   }
 
   function extractPart(id) {
+    const newPart = newPartsById.get(id);
+    if (newPart) {
+      if (!newPartImages.has(id)) {
+        newPartImages.set(id, loadNewPart(newPart).catch(error => {
+          newPartImages.delete(id);
+          throw error;
+        }));
+      }
+      return newPartImages.get(id);
+    }
     if (id !== pairedArms.id) return library.extract(id);
     if (!armsImage) {
       armsImage = Promise.all(armIds.map(arm => library.extract(arm))).then(images => {
@@ -94,6 +117,56 @@
       });
     }
     return armsImage;
+  }
+
+  async function loadNewPart(part) {
+    const layer = document.createElement("canvas");
+    const context = layer.getContext("2d");
+    if (part.id === "background-white") {
+      layer.width = layer.height = 1;
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, 1, 1);
+      return layer;
+    }
+    if (part.id === "jagwaegam-caption") {
+      layer.width = 960;
+      layer.height = 148;
+      context.font = '900 96px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.lineJoin = "round";
+      context.lineWidth = 13;
+      context.strokeStyle = "#131313";
+      context.fillStyle = "#fff";
+      context.strokeText(part.name, 480, 77, 911);
+      context.fillText(part.name, 480, 77, 911);
+      return layer;
+    }
+    const photo = new Image();
+    photo.src = "parts/" + part.file;
+    await photo.decode();
+    if (part.propStyle === "cap") {
+      layer.width = 654;
+      layer.height = 521;
+      context.setTransform(.5, 0, 0, .5, -40, -42);
+      const silhouette = new Path2D(
+        "M86 834 C112 699 146 483 213 373 C247 289 279 218 330 190 " +
+        "C414 149 615 96 752 89 L776 86 L791 96 C857 91 1047 150 1145 188 " +
+        "C1249 229 1285 290 1292 476 C1292 612 1338 640 1368 766 L1384 875 " +
+        "L1306 887 C1321 967 1348 1037 1367 1084 Q1359 1101 1311 1105 " +
+        "C1034 1114 442 1123 248 1111 Q195 1106 199 1039 L199 880 Q145 847 86 834 Z"
+      );
+      // Inset the cutout slightly to remove the pale edge of the source backdrop.
+      context.transform(.988, 0, 0, .988, 9, 7.2);
+      context.clip(silhouette);
+      context.setTransform(.5, 0, 0, .5, -40, -42);
+      context.drawImage(photo, 0, 0, 1500, 1196);
+    } else {
+      layer.width = photo.naturalWidth;
+      layer.height = photo.naturalHeight;
+      context.drawImage(photo, 0, 0);
+    }
+    return layer;
   }
 
   function captionImage(image) {
@@ -120,7 +193,7 @@
     const [head, face, prop, caption] = pieces;
     const placed = [];
     const fullBody = head?.asset.fullBody === true;
-    const headY = fullBody ? 318 : prop ? 277 : 307;
+    const headY = fullBody ? 318 : prop && prop.asset.propStyle !== "cap" ? 277 : 307;
     const headW = head ? Math.min(402, (fullBody ? 522 : 372) * head.image.width / head.image.height) : 0;
     const headH = head ? headW * head.image.height / head.image.width : 0;
     function put(piece, x, y, width, angle = 0) {
@@ -159,6 +232,19 @@
       if (type === "paired-arms") {
         const width = head ? Math.min(620, Math.max(392, headW * 1.60)) : 450;
         put(prop, 360, head ? headY + headH * .33 : face ? 395 : 352, width);
+      } else if (type === "cap") {
+        const span = head?.asset.faceSpan ?? 1;
+        const [ax, ay] = head?.asset.faceAnchor ?? [.5, .55];
+        const width = head ? Math.min(390, headW * (fullBody ? span * 1.05 : .98)) : 232;
+        const height = width * prop.image.height / prop.image.width;
+        const anchor = head ? edits.get("0:" + head.asset.id) ?? unchanged : unchanged;
+        const dx = (headW * (ax - .5)) * anchor.scale;
+        const crown = (fullBody ? headH * (ay - .5) - height * .32 : -headH * .34);
+        const centerY = head ? Math.max(height / 2 + 12, headY + crown - height * .28) : face ? 180 : 214;
+        const dy = (centerY - headY) * anchor.scale;
+        const cos = Math.cos(anchor.angle), sin = Math.sin(anchor.angle);
+        put(prop, 360 + anchor.x + dx * cos - dy * sin, headY + anchor.y + dx * sin + dy * cos,
+          width * anchor.scale, anchor.angle);
       } else if (head && (hair || makeup)) {
         const [ax, ay] = head.asset.faceAnchor ?? [.5, .55];
         const headEdit = edits.get("0:" + head.asset.id) ?? unchanged;
@@ -181,13 +267,11 @@
     return placed;
   }
 
-  function paint(surface, pieces, paper = false, selected = null) {
+  function paint(surface, pieces, selected = null) {
     const context = surface.getContext("2d");
     context.clearRect(0, 0, size, size);
-    if (paper) {
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, size, size);
-    }
+    const background = pieces[backgroundIndex];
+    if (background) context.drawImage(background.image, 0, 0, size, size);
     const placed = layout(pieces);
     for (const part of placed) {
       const {x, y, angle, width, height} = part;
@@ -229,7 +313,7 @@
 
   function showPreview(pieces) {
     visiblePieces = pieces;
-    placedPieces = paint(canvas, pieces, false, focusedPart);
+    placedPieces = paint(canvas, pieces, focusedPart);
   }
 
   function localPoint(point, part) {
@@ -404,7 +488,7 @@
 
   function refresh() {
     status("");
-    focusedPart = isDone() ? selections.findLastIndex(Boolean) : step;
+    focusedPart = isDone() ? selections.findLastIndex((part, index) => part && index !== backgroundIndex) : step;
     gesture = null;
     element("finish-actions").hidden = !isDone();
     element("forward").hidden = isDone();
@@ -446,7 +530,9 @@
     if (!location.hash.startsWith("#remix=")) return;
     try {
       const parts = JSON.parse(decodeURIComponent(location.hash.slice(7)));
-      if (!Array.isArray(parts) || parts.length !== selections.length) return;
+      if (!Array.isArray(parts)) return;
+      if (parts.length === partCount - 1) parts.push(["background-white"]);
+      if (parts.length !== partCount) return;
       const found = parts.map((part, index) => {
         if (part === null) return 0;
         if (!Array.isArray(part) || typeof part[0] !== "string") return -1;
@@ -491,7 +577,7 @@
     try {
       const surface = document.createElement("canvas");
       surface.width = surface.height = size;
-      paint(surface, await loadParts([...selections]), true);
+      paint(surface, await loadParts([...selections]));
       const png = await new Promise(resolve => surface.toBlob(resolve, "image/png"));
       if (!png) throw Error("PNG export failed");
       const url = URL.createObjectURL(png);
@@ -514,8 +600,8 @@
   element("back").addEventListener("click", () => goTo(step - 1));
   element("restart").addEventListener("click", () => {
     step = furthest = 0;
-    selections = [null, null, null, null];
-    positions = [0, 0, 0, 0];
+    selections = Array(partCount).fill(null);
+    positions = Array(partCount).fill(0);
     edits.clear();
     if (location.hash.startsWith("#remix=")) history.replaceState(null, "", location.pathname);
     refresh();

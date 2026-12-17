@@ -231,7 +231,7 @@ a { color: inherit; }
   }
   .wordmark { font-size: 17px; }
   .game-area {
-    --gap: 5px; --arrow-size: 26px; --index-width: 62px; --frame-radius: 17px;
+    --gap: 5px; --arrow-size: 26px; --index-width: 70px; --frame-radius: 17px;
     --controls-width: clamp(56px, 17vw, 86px);
     --game-width: calc(100% - 16px);
   }
