@@ -89,7 +89,7 @@ a { color: inherit; }
 .display, .controls {
   min-width: 0; border: 1px solid var(--case-edge); border-radius: var(--frame-radius);
 }
-.display, .controls, .steps, .key-guide {
+.display, .controls, .steps {
   box-shadow: 3px 4px 3px #a9b3d2;
 }
 .display {
@@ -200,8 +200,7 @@ a { color: inherit; }
 .key-guide {
   position: absolute; inset: auto var(--corner-inline) var(--corner-block) auto;
   display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 8px;
-  padding: 6px 8px; border: 1px solid var(--case-edge); border-radius: 10px;
-  background: #fff; color: var(--ink); font-size: 11px; line-height: 1.15;
+  color: var(--ink); font-size: 11px; line-height: 1.15;
 }
 .key-guide > span { display: flex; align-items: center; gap: 4px; }
 .key-guide kbd {
