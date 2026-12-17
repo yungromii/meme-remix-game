@@ -7,6 +7,11 @@
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const armIds = ["hair-grow-left-arm", "hair-grow-right-arm"];
   const pairedArms = {id: "hair-grow-arms", name: "Grow Hair — Both Arms", group: "Props", propStyle: "paired-arms"};
+  const retiredParts = new Map([
+    ["ko-seung-duk-base", null],
+    ["emo-makeup", null],
+    ["emo-wig-makeup", "emo-wig"],
+  ]);
   const newParts = [
     {id: "maga-cap", name: "MAGA Cap", group: "Props", propStyle: "cap", file: "maga-cap.webp"},
     {id: "jagwaegam-caption", name: "자괴감 들고 괴로워", group: "Captions", originalColor: true},
@@ -18,6 +23,7 @@
   const newPartsById = new Map(newParts.map(part => [part.id, part]));
   const newPartImages = new Map();
   const definitions = library.definitions.flatMap(asset => {
+    if (retiredParts.has(asset.id)) return [];
     if (asset.id === armIds[0]) return [pairedArms];
     return asset.id === armIds[1] ? [] : [asset];
   }).concat(newParts);
@@ -153,8 +159,10 @@
         "M86 834 C112 699 146 483 213 373 C247 289 279 218 330 190 " +
         "C414 149 615 96 752 89 L776 86 L791 96 C857 91 1047 150 1145 188 " +
         "C1249 229 1285 290 1292 476 C1292 612 1338 640 1368 766 L1384 875 " +
-        "L1306 887 C1321 967 1348 1037 1367 1084 Q1359 1101 1311 1105 " +
-        "C1034 1114 442 1123 248 1111 Q195 1106 199 1039 L199 880 Q145 847 86 834 Z"
+        "L1306 887 C1321 967 1348 1037 1366 1088 " +
+        "C1310 1067 1252 1049 1200 1034 C1060 995 914 990 750 987 " +
+        "C587 983 416 1030 300 1078 Q249 1100 230 1102 " +
+        "Q199 1101 199 1039 L199 852 Q141 839 86 834 Z"
       );
       // Inset the cutout slightly to remove the pale edge of the source backdrop.
       context.transform(.988, 0, 0, .988, 9, 7.2);
@@ -235,7 +243,7 @@
       } else if (type === "cap") {
         const span = head?.asset.faceSpan ?? 1;
         const [ax, ay] = head?.asset.faceAnchor ?? [.5, .55];
-        const width = head ? Math.min(390, headW * (fullBody ? span * 1.05 : .98)) : 232;
+        const width = head ? Math.min(320, headW * (fullBody ? span * .86 : .80)) : 190;
         const height = width * prop.image.height / prop.image.width;
         const anchor = head ? edits.get("0:" + head.asset.id) ?? unchanged : unchanged;
         const dx = (headW * (ax - .5)) * anchor.scale;
@@ -536,7 +544,10 @@
       const found = parts.map((part, index) => {
         if (part === null) return 0;
         if (!Array.isArray(part) || typeof part[0] !== "string") return -1;
-        const id = index === 2 && armIds.includes(part[0]) ? pairedArms.id : part[0];
+        const original = part[0];
+        const id = index === 2 && armIds.includes(original) ? pairedArms.id
+          : retiredParts.has(original) ? retiredParts.get(original) : original;
+        if (id === null) return 0;
         return stages[index].items.findIndex(asset => asset?.id === id);
       });
       if (found.some(index => index < 0)) return;
@@ -544,7 +555,7 @@
       positions = found;
       selections = positions.map((position, index) => stages[index].items[position]);
       parts.forEach((part, index) => {
-        if (!part || part.length !== 5) return;
+        if (!selections[index] || part?.length !== 5) return;
         const [, x, y, scale, angle] = part;
         if (![x, y, scale, angle].every(Number.isFinite) || scale < .18 || scale > 3.5
           || Math.abs(x) > size || Math.abs(y) > size) return;
