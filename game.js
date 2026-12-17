@@ -272,7 +272,7 @@
     gesture = null;
     if (mode !== "swipe") return;
     const point = canvasPoint(event), x = point.x - start.x, y = point.y - start.y;
-    if (Math.abs(x) >= 40 && Math.abs(x) > Math.abs(y) * 1.25) cycle(x < 0 ? 1 : -1);
+    if (Math.abs(y) >= 40 && Math.abs(y) > Math.abs(x) * 1.25) cycle(y < 0 ? 1 : -1);
   }
 
   function previewParts() {
@@ -389,8 +389,8 @@
       const from = Math.sign(direction) * 100;
       const timing = {duration: 325, easing: "cubic-bezier(.22,.68,.32,1)", fill: "both"};
       animations = [
-        canvas.animate([{transform: "translateX(0)"}, {transform: `translateX(${-from}%)`}], timing),
-        incoming.animate([{transform: `translateX(${from}%)`}, {transform: "translateX(0)"}], timing)
+        canvas.animate([{transform: "translateY(0)"}, {transform: `translateY(${-from}%)`}], timing),
+        incoming.animate([{transform: `translateY(${from}%)`}, {transform: "translateY(0)"}], timing)
       ];
       await Promise.all(animations.map(animation => animation.finished));
       if (revision === previewRevision) showPreview(newPieces);
@@ -500,9 +500,9 @@
       const x = event.clientX - start.x;
       const y = event.clientY - start.y;
       start = null;
-      if (Math.abs(x) >= 28 && Math.abs(x) > Math.abs(y) * 1.25) {
+      if (Math.abs(y) >= 28 && Math.abs(y) > Math.abs(x) * 1.25) {
         lastSwipe = performance.now();
-        cycle(x < 0 ? 1 : -1);
+        cycle(y < 0 ? 1 : -1);
       }
     });
   }
@@ -528,9 +528,9 @@
       if (!event.repeat) advance(currentPart());
       return;
     }
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
-      cycle(event.key === "ArrowLeft" ? -1 : 1);
+      cycle(event.key === "ArrowUp" ? -1 : 1);
     }
   });
   canvas.addEventListener("pointerdown", startEdit);
@@ -539,11 +539,6 @@
   canvas.addEventListener("lostpointercapture", () => { gesture = null; });
   enableSwipe(element("picker"));
   window.addEventListener("hashchange", () => { if (openSharedRemix()) refresh(); });
-  const cabinet = document.querySelector(".game-area");
-  const controls = document.querySelector(".controls");
-  new ResizeObserver(([entry]) => {
-    cabinet.style.setProperty("--controls-height", Math.ceil(entry.borderBoxSize[0].blockSize) + "px");
-  }).observe(controls);
   openSharedRemix();
   refresh();
 })();
