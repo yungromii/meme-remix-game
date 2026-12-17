@@ -5,7 +5,7 @@
   const size = canvas.width;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const stages = [
-    {label: "Head", group: "Heads"},
+    {label: "Base", group: "Heads"},
     {label: "Face", group: "Faces"},
     {label: "Prop", group: "Props", optional: true},
     {label: "Caption", group: "Captions", optional: true},
@@ -85,8 +85,9 @@
   function layout(pieces) {
     const [head, face, prop, caption] = pieces;
     const placed = [];
-    const headY = prop ? 277 : 307;
-    const headW = head ? Math.min(402, 372 * head.image.width / head.image.height) : 0;
+    const fullBody = head?.asset.fullBody === true;
+    const headY = fullBody ? 318 : prop ? 277 : 307;
+    const headW = head ? Math.min(402, (fullBody ? 546 : 372) * head.image.width / head.image.height) : 0;
     const headH = head ? headW * head.image.height / head.image.width : 0;
     function put(piece, x, y, width, angle = 0) {
       if (width <= 0) return;
@@ -96,7 +97,7 @@
         width: width * edit.scale, height: width * edit.scale * piece.image.height / piece.image.width,
         angle: angle + edit.angle});
     }
-    if (prop?.asset.id === "chill-body") {
+    if (prop?.asset.id === "chill-body" && !fullBody) {
       const shoulder = headY + headH * .39;
       const width = Math.min(headW * .82, (580 - shoulder) * prop.image.width / prop.image.height);
       put(prop, 360, shoulder + width * prop.image.height / prop.image.width / 2, width);
@@ -105,7 +106,9 @@
     if (head && face) {
       const [x, y] = head.asset.faceAnchor ?? [.5, .55];
       const ratio = face.asset.faceRatio ?? (face.asset.id === "wojak-face" ? .54 : .65);
-      const width = Math.min(headW * ratio, 2 * headH * Math.min(y - .08, .94 - y) * face.image.width / face.image.height);
+      const span = head.asset.faceSpan ?? 1;
+      const [top, bottom] = head.asset.faceLimit ?? [.08, .94];
+      const width = Math.min(headW * ratio * span, 2 * headH * Math.min(y - top, bottom - y) * face.image.width / face.image.height);
       const anchor = edits.get("0:" + head.asset.id) ?? unchanged;
       const dx = headW * (x - .5) * anchor.scale;
       const dy = headH * (y - .5) * anchor.scale;
@@ -113,7 +116,7 @@
       put(face, 360 + anchor.x + dx * cos - dy * sin,
         headY + anchor.y + dx * sin + dy * cos, width * anchor.scale, anchor.angle);
     }
-    if (prop && prop.asset.id !== "chill-body") {
+    if (prop && (prop.asset.id !== "chill-body" || fullBody)) {
       const width = Math.min(165, 200 * prop.image.width / prop.image.height);
       put(prop, 360 + headW * .42, headY + headH * .44, width);
     }
@@ -307,7 +310,6 @@
       return tile;
     }));
     element("part-name").textContent = currentPart().name;
-    element("position").textContent = String(index + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0");
   }
 
   function refresh() {

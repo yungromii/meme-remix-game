@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#000">
   <meta name="description" content="Pick a head, swap a face, and build a new meme from the Meme Universe archive.">
   <title>Meme Remix</title>
-  <link rel="stylesheet" href="style.css?v=edit">
-  <script src="assets.js" defer></script>
-  <script src="game.js?v=edit" defer></script>
+  <link rel="stylesheet" href="style.css?v=bases">
+  <script src="assets.js?v=bases" defer></script>
+  <script src="game.js?v=bases" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -17,7 +17,9 @@
     </a>
     <a class="archive" href="https://yungromii.github.io/meme-universe/">Meme Universe <span aria-hidden="true">↗</span></a>
   </header>
-  <main class="console">
+  <main class="game-area">
+    <button class="arrow outside-back" id="back" type="button" aria-label="Back" title="Back" hidden>←</button>
+    <div class="console">
     <section class="display" aria-label="Remix preview">
       <div class="screen">
         <canvas id="preview" width="720" height="720" tabindex="0" aria-label="Remix canvas. Drag an asset to move it, the square corner to resize it, or the round handle to rotate it."></canvas>
@@ -32,21 +34,18 @@
           <div class="options" id="options" aria-label="Part options"></div>
           <button class="arrow" id="next" type="button" aria-label="Next part">→</button>
         </div>
-        <div class="current">
-          <span id="part-name" aria-live="polite"></span>
-          <span id="position"></span>
-        </div>
+        <span id="part-name" class="sr-only" aria-live="polite"></span>
       </div>
       <div class="actions">
         <button class="primary" id="download" type="button" hidden>Download PNG</button>
         <div class="secondary">
-          <button class="quiet" id="back" type="button" hidden>← Back</button>
           <button class="quiet" id="skip" type="button" hidden>Skip</button>
           <button class="quiet" id="restart" type="button" hidden>Play again</button>
         </div>
         <p class="status" id="status" role="status"></p>
       </div>
     </section>
+    </div>
   </main>
 </body>
 </html>

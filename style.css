@@ -26,9 +26,12 @@ a { color: inherit; }
 .archive { color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .archive span { margin-left: 4px; }
 .topbar a:hover { color: var(--accent); }
+.game-area {
+  position: relative;
+  width: min(590px, calc(100% - 100px), clamp(370px, 73dvh, 590px));
+  margin: 14px auto 24px;
+}
 .console {
-  width: min(505px, calc(100% - 32px), clamp(330px, 64dvh, 505px));
-  margin: 19px auto 26px;
   overflow: hidden;
   background: #171717;
   border: 2px solid var(--case-edge);
@@ -52,7 +55,7 @@ a { color: inherit; }
 #preview:active { cursor: grabbing; }
 #incoming { pointer-events: none; }
 .controls {
-  min-width: 0; width: 100%; padding: 13px clamp(13px,3vw,25px) 10px;
+  min-width: 0; width: 100%; padding: 8px clamp(13px,3vw,25px) 8px;
   border-top: 2px solid #6c637e; background: #171717;
 }
 .steps { display: flex; justify-content: space-between; gap: 5px; padding: 0 0 6px; border-bottom: 1px solid #49474b; }
@@ -64,7 +67,7 @@ a { color: inherit; }
 .steps button:disabled { color: #878589; }
 .steps button[aria-current="step"] { color: var(--lime); }
 .steps button:enabled:hover { background: #29282a; }
-.picker { padding: 10px 0 4px; touch-action: pan-y; }
+.picker { padding: 8px 0 2px; touch-action: pan-y; }
 .rail { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; gap: 7px; }
 .arrow {
   display: grid; place-items: center; height: 34px; padding: 0; border: 1px solid #6c686c; border-radius: 50%;
@@ -79,8 +82,14 @@ a { color: inherit; }
 .option img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
 .option[aria-pressed="true"] { border-color: var(--lime); background: #e3dfd2; }
 .option:hover:not([aria-pressed="true"]) { background: #666; }
-.current { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; min-height: 20px; font-size: 13px; }
-#position { white-space: nowrap; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.outside-back {
+  position: absolute; z-index: 2; right: calc(100% + 9px);
+  top: min(76%, calc(100% - 49px)); width: 34px;
+}
 .picker[hidden] + .actions { margin-top: 12px; }
 .primary {
   width: 100%; min-height: 40px; padding: 7px 12px; border: 1px solid var(--primary);
@@ -93,10 +102,19 @@ a { color: inherit; }
 .quiet { border: 0; padding: 6px 1px; background: transparent; color: var(--muted); font-size: 13px; }
 .quiet:hover { color: #fff; }
 .status { margin: 0; font-size: 12px; color: var(--muted); }
+@media (min-width: 1000px) {
+  .topbar {
+    position: absolute; inset: 20px auto auto 24px; display: grid; align-content: start;
+    min-height: 0; padding: 0; gap: 6px; border: 0;
+  }
+  .game-area { margin-top: 18px; }
+}
 @media (max-width: 600px) {
-  .topbar { min-height: 51px; padding-inline: 14px; }
-  .wordmark { font-size: 18px; }
-  .console { width: min(480px, calc(100% - 26px)); margin: 13px auto 22px; border-radius: 19px; box-shadow: 4px 5px 0 #383442; }
-  .controls { padding: 10px 11px 7px; }
+  .topbar { min-height: 43px; padding-inline: 13px; }
+  .wordmark { font-size: 17px; }
+  .game-area { width: min(480px, calc(100% - 53px)); margin: 10px 10px 20px auto; }
+  .console { border-radius: 18px; box-shadow: 4px 5px 0 #383442; }
+  .controls { padding: 7px 9px 6px; }
   .option { height: 49px; }
+  .outside-back { right: calc(100% + 5px); width: 28px; height: 28px; font-size: 16px; }
 }
