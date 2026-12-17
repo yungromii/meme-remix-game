@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fff">
   <meta name="description" content="Pick a head, swap a face, and build a new meme from the Meme Universe archive.">
   <title>Meme Remix</title>
-  <link rel="stylesheet" href="style.css?v=share">
+  <link rel="stylesheet" href="style.css?v=finish">
   <script src="assets.js?v=bases" defer></script>
   <script src="game.js?v=share" defer></script>
 </head>
@@ -39,13 +39,13 @@
       </div>
       <div class="actions">
         <div class="finish-actions" id="finish-actions" hidden>
-          <button class="primary" id="download" type="button">Download PNG</button>
-          <button class="share" id="share" type="button">Share</button>
+          <button id="download" type="button">Download PNG</button>
+          <button id="share" type="button">Share</button>
+          <button id="restart" type="button" hidden>Play again</button>
         </div>
         <input id="share-url" type="text" readonly aria-label="Share link" hidden>
         <div class="secondary">
           <button class="quiet" id="skip" type="button" hidden>Skip</button>
-          <button class="quiet" id="restart" type="button" hidden>Play again</button>
         </div>
         <p class="status" id="status" role="status"></p>
       </div>
