@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eae8df">
+  <meta name="theme-color" content="#000">
   <meta name="description" content="Pick a head, swap a face, and build a new meme from the Meme Universe archive.">
   <title>Meme Remix</title>
   <link rel="stylesheet" href="style.css">
@@ -13,8 +13,7 @@
 <body>
   <header class="topbar">
     <a class="wordmark" href="./" aria-label="Meme Remix home">
-      <span class="mark" aria-hidden="true">✳</span>
-      <span>MEME<br>REMIX</span>
+      Meme Remix
     </a>
     <a class="archive" href="https://yungromii.github.io/meme-universe/">Meme Universe <span aria-hidden="true">↗</span></a>
   </header>
@@ -22,15 +21,11 @@
     <section class="display" aria-label="Remix preview">
       <div class="screen">
         <canvas id="preview" width="720" height="720" aria-label="Preview of your meme remix"></canvas>
+        <canvas id="incoming" width="720" height="720" aria-hidden="true" hidden></canvas>
       </div>
-      <div class="parts" id="parts" aria-label="Your selected parts"></div>
     </section>
-    <section class="controls" aria-labelledby="question">
+    <section class="controls" aria-label="Character selector">
       <nav class="steps" id="steps" aria-label="Remix steps"></nav>
-      <div class="prompt">
-        <h1 id="question">Pick a<br>head</h1>
-        <p id="instruction">Swipe or tap to try each one.</p>
-      </div>
       <div class="picker" id="picker" aria-label="Part picker">
         <div class="rail">
           <button class="arrow" id="previous" type="button" aria-label="Previous part">←</button>
@@ -43,7 +38,7 @@
         </div>
       </div>
       <div class="actions">
-        <button class="primary" id="choose" type="button">Use this head <span aria-hidden="true">→</span></button>
+        <button class="primary" id="choose" type="button">Next</button>
         <div class="secondary">
           <button class="quiet" id="back" type="button" hidden>← Back</button>
           <button class="quiet" id="skip" type="button" hidden>Skip</button>

@@ -1,13 +1,15 @@
 (() => {
   const element = id => document.getElementById(id);
   const canvas = element("preview");
+  const incoming = element("incoming");
   const size = canvas.width;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const stages = [
-    {label: "Head", group: "Heads", title: ["Pick a", "head"], action: "Use this head"},
-    {label: "Face", group: "Faces", title: ["Swap the", "face"], action: "Use this face"},
-    {label: "Prop", group: "Props", title: ["Add a", "prop"], action: "Use this prop", optional: true},
-    {label: "Caption", group: "Captions", title: ["Pick a", "caption"], action: "Use this caption", optional: true},
-    {label: "Done", title: ["Your", "remix"], action: "Download PNG"},
+    {label: "Head", group: "Heads"},
+    {label: "Face", group: "Faces"},
+    {label: "Prop", group: "Props", optional: true},
+    {label: "Caption", group: "Captions", optional: true},
+    {label: "Done"},
   ];
   for (const stage of stages) {
     if (stage.group) stage.items = library.definitions.filter(asset => asset.group === stage.group);
@@ -18,6 +20,9 @@
   let selections = [null, null, null, null];
   let positions = [0, 0, 0, 0];
   let previewRevision = 0;
+  let sliding = false;
+  let queuedDirection = 0;
+  let animations = [];
   let lastSwipe = -Infinity;
   const thumbs = new Map();
   const captions = new WeakMap();
@@ -107,12 +112,23 @@
     }
   }
 
-  async function renderPreview() {
-    const revision = ++previewRevision;
+  function previewParts() {
     const parts = [...selections];
     if (!isDone()) parts[step] = currentPart();
+    return parts;
+  }
+
+  function clearSlide() {
+    for (const animation of animations) animation.cancel();
+    animations = [];
+    sliding = false;
+    incoming.hidden = true;
+  }
+
+  async function renderPreview() {
+    const revision = ++previewRevision;
     try {
-      const pieces = await loadParts(parts);
+      const pieces = await loadParts(previewParts());
       if (revision === previewRevision) paint(canvas, pieces, false);
     } catch {
       if (revision === previewRevision) status("This part could not load. Try another one.");
@@ -124,14 +140,6 @@
       const control = button(stage.label, () => goTo(index));
       control.disabled = index > furthest;
       if (index === step) control.setAttribute("aria-current", "step");
-      return control;
-    }));
-    element("parts").replaceChildren(...stages.slice(0, 4).map((stage, index) => {
-      const asset = selections[index];
-      const control = button(asset ? asset.name : "— " + stage.label, () => goTo(index));
-      control.disabled = index > furthest;
-      control.setAttribute("aria-label", asset ? stage.label + ": " + asset.name : stage.label + " not selected");
-      if (asset) control.title = asset.name;
       return control;
     }));
   }
@@ -146,9 +154,7 @@
       const item = stage.items[destination];
       const tile = button("", () => {
         if (performance.now() - lastSwipe < 350) return;
-        positions[step] = destination;
-        renderChoices();
-        renderPreview();
+        if (offset !== 0) cycle(Math.sign(offset));
       });
       tile.className = "option";
       tile.setAttribute("aria-label", item.name);
@@ -166,11 +172,9 @@
   function refresh() {
     status("");
     const stage = stages[step];
-    const heading = element("question");
-    heading.replaceChildren(stage.title[0], document.createElement("br"), " " + stage.title[1]);
-    element("instruction").textContent = isDone() ? "Save your remix or go back to swap a part." : "Swipe or tap to try each one.";
-    element("choose").replaceChildren(stage.action, Object.assign(document.createElement("span"), {textContent: isDone() ? "↓" : "→"}));
-    element("choose").lastChild.setAttribute("aria-hidden", "true");
+    clearSlide();
+    queuedDirection = 0;
+    element("choose").textContent = isDone() ? "Download PNG" : "Next";
     element("picker").hidden = isDone();
     element("back").hidden = step === 0;
     element("skip").hidden = !stage.optional;
@@ -186,13 +190,45 @@
     refresh();
   }
 
-  function cycle(direction) {
+  async function cycle(direction) {
     if (isDone()) return;
-    const count = stages[step].items.length;
-    positions[step] = (positions[step] + direction + count) % count;
+    if (sliding) {
+      queuedDirection = direction;
+      return;
+    }
+    const previous = previewParts();
+    const total = stages[step].items.length;
+    positions[step] = (positions[step] + direction + total) % total;
     status("");
     renderChoices();
-    renderPreview();
+    if (reducedMotion.matches) return renderPreview();
+
+    const revision = ++previewRevision;
+    sliding = true;
+    try {
+      const [oldPieces, newPieces] = await Promise.all([loadParts(previous), loadParts(previewParts())]);
+      if (revision !== previewRevision) return;
+      paint(canvas, oldPieces, false);
+      paint(incoming, newPieces, false);
+      incoming.hidden = false;
+      const from = direction * 100;
+      const timing = {duration: 325, easing: "cubic-bezier(.22,.68,.32,1)", fill: "both"};
+      animations = [
+        canvas.animate([{transform: "translateX(0)"}, {transform: `translateX(${-from}%)`}], timing),
+        incoming.animate([{transform: `translateX(${from}%)`}, {transform: "translateX(0)"}], timing)
+      ];
+      await Promise.all(animations.map(animation => animation.finished));
+      if (revision === previewRevision) paint(canvas, newPieces, false);
+    } catch {
+      if (revision === previewRevision) status("This part could not load. Try another one.");
+    } finally {
+      if (revision === previewRevision) {
+        clearSlide();
+        const nextDirection = queuedDirection;
+        queuedDirection = 0;
+        if (nextDirection) cycle(nextDirection);
+      }
+    }
   }
 
   function advance(part) {
