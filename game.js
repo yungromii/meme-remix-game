@@ -24,6 +24,15 @@
   let queuedDirection = 0;
   let animations = [];
   let lastSwipe = -Infinity;
+  let focusedPart = 0;
+  let visiblePieces = [];
+  let placedPieces = [];
+  let gesture = null;
+  const edits = new Map();
+  const alphaMasks = new WeakMap();
+  const unchanged = {x: 0, y: 0, scale: 1, angle: 0};
+  const rotationGap = 31;
+  const handleRadius = 10;
   const thumbs = new Map();
   const captions = new WeakMap();
   const isDone = () => step === stages.length - 1;
@@ -68,48 +77,178 @@
     return captions.get(image);
   }
 
-  function place(context, image, x, y, width) {
-    const height = width * image.height / image.width;
-    context.drawImage(image, x - width / 2, y - height / 2, width, height);
-  }
-
   async function loadParts(parts) {
-    return Promise.all(parts.map(async asset =>
-      asset ? {asset, image: await library.extract(asset.id)} : null));
+    return Promise.all(parts.map(async (asset, index) =>
+      asset ? {asset, index, image: await library.extract(asset.id)} : null));
   }
 
-  function paint(surface, pieces, paper) {
+  function layout(pieces) {
+    const [head, face, prop, caption] = pieces;
+    const placed = [];
+    const headY = prop ? 277 : 307;
+    const headW = head ? Math.min(402, 372 * head.image.width / head.image.height) : 0;
+    const headH = head ? headW * head.image.height / head.image.width : 0;
+    function put(piece, x, y, width, angle = 0) {
+      if (width <= 0) return;
+      const key = piece.index + ":" + piece.asset.id;
+      const edit = edits.get(key) ?? unchanged;
+      placed.push({...piece, key, x: x + edit.x, y: y + edit.y,
+        width: width * edit.scale, height: width * edit.scale * piece.image.height / piece.image.width,
+        angle: angle + edit.angle});
+    }
+    if (prop?.asset.id === "chill-body") {
+      const shoulder = headY + headH * .39;
+      const width = Math.min(headW * .82, (580 - shoulder) * prop.image.width / prop.image.height);
+      put(prop, 360, shoulder + width * prop.image.height / prop.image.width / 2, width);
+    }
+    if (head) put(head, 360, headY, headW);
+    if (head && face) {
+      const [x, y] = head.asset.faceAnchor ?? [.5, .55];
+      const ratio = face.asset.faceRatio ?? (face.asset.id === "wojak-face" ? .54 : .65);
+      const width = Math.min(headW * ratio, 2 * headH * Math.min(y - .08, .94 - y) * face.image.width / face.image.height);
+      const anchor = edits.get("0:" + head.asset.id) ?? unchanged;
+      const dx = headW * (x - .5) * anchor.scale;
+      const dy = headH * (y - .5) * anchor.scale;
+      const cos = Math.cos(anchor.angle), sin = Math.sin(anchor.angle);
+      put(face, 360 + anchor.x + dx * cos - dy * sin,
+        headY + anchor.y + dx * sin + dy * cos, width * anchor.scale, anchor.angle);
+    }
+    if (prop && prop.asset.id !== "chill-body") {
+      const width = Math.min(165, 200 * prop.image.width / prop.image.height);
+      put(prop, 360 + headW * .42, headY + headH * .44, width);
+    }
+    if (caption) put(caption, 360, 637, Math.min(486, 104 * caption.image.width / caption.image.height));
+    return placed;
+  }
+
+  function paint(surface, pieces, paper = false, selected = null) {
     const context = surface.getContext("2d");
     context.clearRect(0, 0, size, size);
     if (paper) {
       context.fillStyle = "#fff";
       context.fillRect(0, 0, size, size);
     }
-    const [head, face, prop, caption] = pieces;
-    const headY = prop ? 277 : 307;
-    const headW = head ? Math.min(402, 372 * head.image.width / head.image.height) : 0;
-    const headH = head ? headW * head.image.height / head.image.width : 0;
-    if (prop?.asset.id === "chill-body") {
-      const shoulder = headY + headH * .39;
-      const width = Math.min(headW * .82, (580 - shoulder) * prop.image.width / prop.image.height);
-      const height = width * prop.image.height / prop.image.width;
-      place(context, prop.image, 360, shoulder + height / 2, width);
+    const placed = layout(pieces);
+    for (const part of placed) {
+      const {x, y, angle, width, height} = part;
+      context.save();
+      context.translate(x, y);
+      context.rotate(angle);
+      const image = part.index === 3 ? captionImage(part.image) : part.image;
+      context.drawImage(image, -width / 2, -height / 2, width, height);
+      context.restore();
     }
-    if (head) place(context, head.image, 360, headY, headW);
-    if (face) {
-      const [x, y] = head?.asset.faceAnchor ?? [.5, .55];
-      const ratio = face.asset.faceRatio ?? (face.asset.id === "wojak-face" ? .54 : .65);
-      const width = Math.min(headW * ratio, 2 * headH * Math.min(y - .08, .94 - y) * face.image.width / face.image.height);
-      if (width > 0) place(context, face.image, 360 + headW * (x - .5), headY + headH * (y - .5), width);
+    const active = placed.find(part => part.index === selected);
+    if (active) drawHandles(context, active);
+    return placed;
+  }
+
+  function drawHandles(context, part) {
+    const w = part.width / 2, h = part.height / 2;
+    context.save();
+    context.translate(part.x, part.y);
+    context.rotate(part.angle);
+    context.strokeStyle = "#332854";
+    context.lineWidth = 2;
+    context.setLineDash([6, 4]);
+    context.strokeRect(-w, -h, 2 * w, 2 * h);
+    context.setLineDash([]);
+    context.beginPath();
+    context.moveTo(0, -h);
+    context.lineTo(0, -h - rotationGap);
+    context.stroke();
+    context.fillStyle = "#dafc60";
+    context.fillRect(w - handleRadius, h - handleRadius, handleRadius * 2, handleRadius * 2);
+    context.strokeRect(w - handleRadius, h - handleRadius, handleRadius * 2, handleRadius * 2);
+    context.beginPath();
+    context.arc(0, -h - rotationGap, handleRadius, 0, 2 * Math.PI);
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+
+  function showPreview(pieces) {
+    visiblePieces = pieces;
+    placedPieces = paint(canvas, pieces, false, focusedPart);
+  }
+
+  function localPoint(point, part) {
+    const dx = point.x - part.x, dy = point.y - part.y;
+    const cos = Math.cos(part.angle), sin = Math.sin(part.angle);
+    return {x: dx * cos + dy * sin, y: -dx * sin + dy * cos};
+  }
+
+  function partAt(point) {
+    return [...placedPieces].reverse().find(part => {
+      const local = localPoint(point, part);
+      const u = local.x / part.width + .5, v = local.y / part.height + .5;
+      if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+      const {width, height} = part.image;
+      if (!alphaMasks.has(part.image)) {
+        alphaMasks.set(part.image, part.image.getContext("2d").getImageData(0, 0, width, height).data);
+      }
+      return alphaMasks.get(part.image)[(Math.floor(v * height) * width + Math.floor(u * width)) * 4 + 3] > 35;
+    });
+  }
+
+  function canvasPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {x: (event.clientX - bounds.x) * size / bounds.width, y: (event.clientY - bounds.y) * size / bounds.height};
+  }
+
+  function startEdit(event) {
+    if (event.button !== 0 || !event.isPrimary || sliding) return;
+    const point = canvasPoint(event);
+    let part = placedPieces.find(piece => piece.index === focusedPart);
+    let mode;
+    if (part) {
+      const local = localPoint(point, part);
+      const tolerance = Math.max(handleRadius + 6, 11 * size / canvas.clientWidth);
+      if (Math.hypot(local.x, local.y + part.height / 2 + rotationGap) <= tolerance) mode = "rotate";
+      else if (Math.hypot(local.x - part.width / 2, local.y - part.height / 2) <= tolerance) mode = "scale";
     }
-    if (prop && prop.asset.id !== "chill-body") {
-      const width = Math.min(165, 200 * prop.image.width / prop.image.height);
-      place(context, prop.image, 360 + headW * .42, headY + headH * .44, width);
+    if (!mode) {
+      part = partAt(point);
+      mode = part ? "move" : "swipe";
     }
-    if (caption) {
-      const width = Math.min(486, 104 * caption.image.width / caption.image.height);
-      place(context, captionImage(caption.image), 360, 637, width);
+    gesture = {pointer: event.pointerId, point, mode, part};
+    if (part) {
+      gesture.edit = edits.get(part.key) ?? unchanged;
+      focusedPart = part.index;
+      showPreview(visiblePieces);
     }
+    canvas.setPointerCapture(event.pointerId);
+  }
+
+  function moveEdit(event) {
+    if (gesture?.pointer !== event.pointerId || !gesture.part) return;
+    const {part, edit, point: start, mode} = gesture;
+    const point = canvasPoint(event);
+    const next = {...edit};
+    if (mode === "move") {
+      const x = Math.min(size - 20, Math.max(20, part.x + point.x - start.x));
+      const y = Math.min(size - 20, Math.max(20, part.y + point.y - start.y));
+      next.x += x - part.x;
+      next.y += y - part.y;
+    } else if (mode === "scale") {
+      const from = Math.max(1, Math.hypot(start.x - part.x, start.y - part.y));
+      const to = Math.hypot(point.x - part.x, point.y - part.y);
+      next.scale = Math.max(.18, Math.min(3.5, edit.scale * to / from));
+    } else {
+      next.angle += Math.atan2(point.y - part.y, point.x - part.x)
+        - Math.atan2(start.y - part.y, start.x - part.x);
+    }
+    edits.set(part.key, next);
+    showPreview(visiblePieces);
+  }
+
+  function endEdit(event) {
+    if (gesture?.pointer !== event.pointerId) return;
+    const {mode, point: start} = gesture;
+    gesture = null;
+    if (mode !== "swipe") return;
+    const point = canvasPoint(event), x = point.x - start.x, y = point.y - start.y;
+    if (Math.abs(x) >= 40 && Math.abs(x) > Math.abs(y) * 1.25) cycle(x < 0 ? 1 : -1);
   }
 
   function previewParts() {
@@ -129,7 +268,7 @@
     const revision = ++previewRevision;
     try {
       const pieces = await loadParts(previewParts());
-      if (revision === previewRevision) paint(canvas, pieces, false);
+      if (revision === previewRevision) showPreview(pieces);
     } catch {
       if (revision === previewRevision) status("This part could not load. Try another one.");
     }
@@ -154,11 +293,13 @@
       const item = stage.items[destination];
       const tile = button("", () => {
         if (performance.now() - lastSwipe < 350) return;
-        if (offset !== 0) cycle(Math.sign(offset));
+        if (offset === 0) advance(currentPart());
+        else cycle(Math.sign(offset));
       });
       tile.className = "option";
       tile.setAttribute("aria-label", item.name);
       tile.setAttribute("aria-pressed", String(destination === index));
+      if (destination === index) tile.title = "Confirm this part";
       const image = document.createElement("img");
       image.alt = "";
       tile.append(image);
@@ -174,7 +315,9 @@
     const stage = stages[step];
     clearSlide();
     queuedDirection = 0;
-    element("choose").textContent = isDone() ? "Download PNG" : "Next";
+    focusedPart = isDone() ? selections.findLastIndex(Boolean) : step;
+    gesture = null;
+    element("download").hidden = !isDone();
     element("picker").hidden = isDone();
     element("back").hidden = step === 0;
     element("skip").hidden = !stage.optional;
@@ -197,6 +340,8 @@
       return;
     }
     const previous = previewParts();
+    focusedPart = step;
+    gesture = null;
     const total = stages[step].items.length;
     positions[step] = (positions[step] + direction + total) % total;
     status("");
@@ -218,7 +363,7 @@
         incoming.animate([{transform: `translateX(${from}%)`}, {transform: "translateX(0)"}], timing)
       ];
       await Promise.all(animations.map(animation => animation.finished));
-      if (revision === previewRevision) paint(canvas, newPieces, false);
+      if (revision === previewRevision) showPreview(newPieces);
     } catch {
       if (revision === previewRevision) status("This part could not load. Try another one.");
     } finally {
@@ -238,7 +383,7 @@
   }
 
   async function download() {
-    const control = element("choose");
+    const control = element("download");
     control.disabled = true;
     try {
       const surface = document.createElement("canvas");
@@ -280,23 +425,32 @@
 
   element("previous").addEventListener("click", () => cycle(-1));
   element("next").addEventListener("click", () => cycle(1));
-  element("choose").addEventListener("click", () => isDone() ? download() : advance(currentPart()));
+  element("download").addEventListener("click", download);
   element("skip").addEventListener("click", () => advance(null));
   element("back").addEventListener("click", () => goTo(step - 1));
   element("restart").addEventListener("click", () => {
     step = furthest = 0;
     selections = [null, null, null, null];
     positions = [0, 0, 0, 0];
+    edits.clear();
     refresh();
   });
   document.addEventListener("keydown", event => {
     if (event.altKey || event.ctrlKey || event.metaKey || isDone()) return;
+    if (event.key === "Enter" && !event.target.closest("a, #back, #skip, #restart")){
+      event.preventDefault();
+      if (!event.repeat) advance(currentPart());
+      return;
+    }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       cycle(event.key === "ArrowLeft" ? -1 : 1);
     }
   });
-  enableSwipe(document.querySelector(".screen"));
+  canvas.addEventListener("pointerdown", startEdit);
+  canvas.addEventListener("pointermove", moveEdit);
+  canvas.addEventListener("pointerup", endEdit);
+  canvas.addEventListener("lostpointercapture", () => { gesture = null; });
   enableSwipe(element("picker"));
   refresh();
 })();

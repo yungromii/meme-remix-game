@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#000">
   <meta name="description" content="Pick a head, swap a face, and build a new meme from the Meme Universe archive.">
   <title>Meme Remix</title>
-  <link rel="stylesheet" href="style.css?v=stacked">
+  <link rel="stylesheet" href="style.css?v=edit">
   <script src="assets.js" defer></script>
-  <script src="game.js" defer></script>
+  <script src="game.js?v=edit" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -20,7 +20,7 @@
   <main class="console">
     <section class="display" aria-label="Remix preview">
       <div class="screen">
-        <canvas id="preview" width="720" height="720" aria-label="Preview of your meme remix"></canvas>
+        <canvas id="preview" width="720" height="720" tabindex="0" aria-label="Remix canvas. Drag an asset to move it, the square corner to resize it, or the round handle to rotate it."></canvas>
         <canvas id="incoming" width="720" height="720" aria-hidden="true" hidden></canvas>
       </div>
     </section>
@@ -38,7 +38,7 @@
         </div>
       </div>
       <div class="actions">
-        <button class="primary" id="choose" type="button">Next</button>
+        <button class="primary" id="download" type="button" hidden>Download PNG</button>
         <div class="secondary">
           <button class="quiet" id="back" type="button" hidden>← Back</button>
           <button class="quiet" id="skip" type="button" hidden>Skip</button>
