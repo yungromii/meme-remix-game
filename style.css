@@ -3,10 +3,11 @@
   --bg: #f7f3e8;
   --ink: #151515;
   --muted: #aaa;
-  --line: #d8d5df;
-  --accent: #a9b1ff;
+  --line: #d0d8e0;
+  --accent: #77c0fb;
   --case-edge: #000;
-  --panel: #e8e3f4;
+  --panel: #dae8f5;
+  --panel-hover: #b3d3ef;
   --lime: #dafc60;
   font: 350 14px Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
@@ -52,7 +53,7 @@ a { color: inherit; }
     + var(--controls-width) + var(--index-width) + 2 * (var(--arrow-size) + var(--gap))));
 }
 .console {
-  grid-area: 1 / 3;
+  grid-area: 1 / 3; z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--controls-width);
   min-height: var(--case-min-height);
@@ -61,17 +62,17 @@ a { color: inherit; }
   min-width: 0; border: 1px solid var(--case-edge); border-radius: var(--frame-radius);
 }
 .display, .controls, .steps {
-  box-shadow: 3px 4px 0 #b7afca;
+  box-shadow: 3px 4px 0 #a0b7cc;
 }
 .display {
   display: grid; align-items: center; overflow: hidden;
-  background: #fff radial-gradient(#b9add7 1px, transparent 1.3px) center / 15px 15px;
+  background: #fff radial-gradient(#94bad9 1px, transparent 1.3px) center / 15px 15px;
 }
 .screen {
   position: relative; aspect-ratio: 1 / 1; overflow: hidden; isolation: isolate;
 }
 .screen::after {
-  content: ""; position: absolute; z-index: 1; inset: 11px; border: 1px solid #cdc3e3;
+  content: ""; position: absolute; z-index: 1; inset: 11px; border: 1px solid #b1cde5;
   border-radius: 12px; pointer-events: none;
 }
 .screen canvas {
@@ -85,18 +86,18 @@ a { color: inherit; }
   container-type: size; margin-left: -1px; padding: 10px; background: var(--panel); color: var(--ink);
 }
 .steps {
-  grid-area: 1 / 2; z-index: 1; display: grid; margin-right: -1px; border-radius: 8px;
+  grid-area: 1 / 2; z-index: 0; display: grid; margin-right: -1px; border-radius: 8px;
 }
 .steps button {
   min-height: 35px; padding: 8px 0; border: 1px solid #000;
-  border-radius: 8px; text-align: center; background: var(--panel); color: #16121d;
-  font: 700 12px ui-monospace, Menlo, monospace; text-transform: uppercase;
+  border-radius: 8px; text-align: center; background: var(--panel); color: #0b161e;
+  font: 400 12px ui-monospace, Menlo, monospace; text-transform: uppercase;
 }
 .steps button + button { margin-top: -1px; }
 
-.steps button:disabled { background: #f4f1f7; color: #66616e; }
-.steps button[aria-current="step"] { background: var(--lime); color: #151515; }
-.steps button:enabled:hover { background: #d3c8ed; }
+.steps button:disabled { background: #eef3f8; color: #5a656f; }
+.steps button[aria-current="step"] { background: var(--lime); color: #151515; font-weight: 700; }
+.steps button:enabled:hover { background: var(--panel-hover); }
 .steps button[aria-current="step"]:enabled:hover { background: #e6fe91; }
 .picker { display: grid; min-height: 0; }
 .arrow {
@@ -106,12 +107,12 @@ a { color: inherit; }
   box-shadow: inset 0 0 0 .75px var(--arrow-edge);
   background: var(--panel); color: var(--ink); font-size: 19px; line-height: 1;
 }
-.arrow:hover { --arrow-edge: #25232a; background: #d3c8ed; }
+.arrow:hover { --arrow-edge: #1f252a; background: var(--panel-hover); }
 .options {
   --tile-height: 62px;
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
   gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
-  touch-action: pan-y pinch-zoom; scrollbar-width: thin; scrollbar-color: #a59ab9 transparent;
+  touch-action: pan-y pinch-zoom; scrollbar-width: thin; scrollbar-color: #88a4bb transparent;
 }
 .option:focus-visible { outline-offset: -3px; }
 @container (max-height: 330px) {
@@ -122,26 +123,26 @@ a { color: inherit; }
 }
 .option {
   display: grid; place-items: center; min-width: 0; height: var(--tile-height); padding: 5px;
-  background: #dcd7e8; border: 1px solid #77727e; border-radius: 10px; overflow: hidden;
+  background: #cedce9; border: 1px solid #6b767f; border-radius: 10px; overflow: hidden;
 }
 .option img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
-.option[aria-pressed="true"] { border-color: #000; background: #f7f5fa; }
-.option:hover:not([aria-pressed="true"]) { background: #d3c8ed; }
+.option[aria-pressed="true"] { border-color: #000; background: #f2f7fb; }
+.option:hover:not([aria-pressed="true"]) { background: var(--panel-hover); }
 .none-icon {
-  position: relative; width: 23px; height: 23px; border: 2px solid currentColor; border-radius: 50%; color: #53505a;
+  position: relative; width: 23px; height: 23px; border: 2px solid currentColor; border-radius: 50%; color: #4a535b;
 }
 .none-icon::after {
   content: ""; position: absolute; top: 50%; left: 50%; width: 100%; height: 2px;
   background: currentColor; transform: translate(-50%, -50%) rotate(-45deg);
 }
-.option[aria-pressed="true"] .none-icon { color: #292630; }
+.option[aria-pressed="true"] .none-icon { color: #202931; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
 .outside-back, .outside-forward {
   z-index: 2;
-  --arrow-edge: #25232a;
+  --arrow-edge: #1f252a;
   background: #fff;
 }
 .outside-back { grid-area: 1 / 1; }
@@ -153,9 +154,9 @@ a { color: inherit; }
 .finish-actions { display: grid; gap: 7px; }
 .finish-actions button, #share-url {
   min-width: 0; min-height: 40px; padding: 7px 5px; border-radius: 8px; background: #222;
-  color: #eee; border: 1px solid #68636e; font: inherit;
+  color: #eee; border: 1px solid #5d676f; font: inherit;
 }
-.finish-actions button:hover { background: #38323d; }
+.finish-actions button:hover { background: #2c363f; }
 .finish-actions button:disabled { opacity: .65; }
 #share-url {
   display: block; position: absolute; z-index: 2; right: 0; bottom: calc(100% + 9px);
@@ -165,7 +166,7 @@ a { color: inherit; }
 .status:empty { display: none; }
 .status:not(:empty) {
   position: absolute; z-index: 2; left: 50%; bottom: calc(100% + 9px); transform: translateX(-50%);
-  width: max-content; max-width: 100%; padding: 5px 8px; border-radius: 5px; background: #29262e;
+  width: max-content; max-width: 100%; padding: 5px 8px; border-radius: 5px; background: #22292f;
 }
 .actions:has(#share-url:not([hidden])) .status { bottom: calc(100% + 54px); }
 @media (min-width: 1100px) {
