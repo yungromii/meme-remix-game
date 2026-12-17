@@ -50,8 +50,9 @@ a { color: inherit; }
 :is(button,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .topbar {
   position: absolute; inset: 0 0 auto;
-  min-height: var(--bar-height); padding: 0 var(--corner-inline); display: flex; align-items: center;
-  justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line);
+  min-height: var(--bar-height); padding: var(--corner-block) var(--corner-inline) 5px;
+  display: grid; grid-template-columns: max-content; align-content: start;
+  gap: 3px; border-bottom: 1px solid var(--line);
 }
 .wordmark {
   color: #171717; font-size: 20px; line-height: var(--title-line);
@@ -74,11 +75,14 @@ a { color: inherit; }
   --index-width: 81px;
   --case-min-height: 256px;
   --frame-radius: 24px;
+  --game-width: min(calc(100% - 24px), calc(max(var(--case-min-height), 100dvh - 2 * var(--page-inset))
+    + var(--controls-width) + var(--index-width) + 2 * (var(--arrow-size) + var(--gap))));
+  position: relative;
+  inset-inline-start: calc(-1 * clamp(4px, (100% - var(--game-width)) / 2 - 5px, 22px));
   display: grid; align-items: center;
   grid-template-columns: calc(var(--arrow-size) + var(--gap)) var(--index-width)
     minmax(0, 1fr) calc(var(--arrow-size) + var(--gap));
-  width: min(calc(100% - 24px), calc(max(var(--case-min-height), 100dvh - 2 * var(--page-inset))
-    + var(--controls-width) + var(--index-width) + 2 * (var(--arrow-size) + var(--gap))));
+  width: var(--game-width);
 }
 .console {
   grid-area: 1 / 3; z-index: 1;
@@ -198,15 +202,15 @@ a { color: inherit; }
 }
 .actions:has(#share-url:not([hidden])) .status { bottom: calc(100% + 54px); }
 .key-guide {
-  position: absolute; inset: auto var(--corner-inline) var(--corner-block) auto;
+  position: absolute; inset: var(--corner-block) var(--corner-inline) auto auto;
   display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 8px;
-  color: var(--ink); font-size: 11px; line-height: 1.15;
+  color: var(--ink); font-size: 12px; line-height: 1.15;
 }
 .key-guide > span { display: flex; align-items: center; gap: 4px; }
 .key-guide kbd {
-  display: grid; place-items: center; width: 17px; height: 17px;
+  display: grid; place-items: center; width: 20px; height: 20px;
   border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 .75px var(--arrow-stroke);
-  font: 500 11px ui-monospace, Menlo, monospace;
+  font: 500 12px ui-monospace, Menlo, monospace;
 }
 @media (min-width: 1100px) {
   body { --corner-block: 20px; }
@@ -229,7 +233,7 @@ a { color: inherit; }
   .game-area {
     --gap: 5px; --arrow-size: 26px; --index-width: 62px; --frame-radius: 17px;
     --controls-width: clamp(56px, 17vw, 86px);
-    width: calc(100% - 16px);
+    --game-width: calc(100% - 16px);
   }
   .steps button { min-height: 30px; padding: 6px 0; font-size: 11px; }
   .controls { padding: 8px 5px; }
