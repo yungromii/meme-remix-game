@@ -3,6 +3,12 @@
   const canvas = element("preview");
   const options = element("options");
   const size = canvas.width;
+  const armIds = ["hair-grow-left-arm", "hair-grow-right-arm"];
+  const pairedArms = {id: "hair-grow-arms", name: "Grow Hair — Both Arms", group: "Props", propStyle: "paired-arms"};
+  const definitions = library.definitions.flatMap(asset => {
+    if (asset.id === armIds[0]) return [pairedArms];
+    return asset.id === armIds[1] ? [] : [asset];
+  });
   const stages = [
     {label: "Base", group: "Heads"},
     {label: "Face", group: "Faces"},
@@ -11,7 +17,7 @@
     {label: "Done"},
   ];
   for (const stage of stages) {
-    if (stage.group) stage.items = [null, ...library.definitions.filter(asset => asset.group === stage.group)];
+    if (stage.group) stage.items = [null, ...definitions.filter(asset => asset.group === stage.group)];
   }
 
   let step = 0;
@@ -30,6 +36,7 @@
   const handleRadius = 10;
   const thumbs = new Map();
   const captions = new WeakMap();
+  let armsImage;
   const isDone = () => step === stages.length - 1;
   const currentPart = () => stages[step].items?.[positions[step]];
   const status = message => { element("status").textContent = message; };
@@ -51,7 +58,7 @@
 
   function thumbnail(id) {
     if (!thumbs.has(id)) {
-      const result = library.extract(id).then(image => {
+      const result = extractPart(id).then(image => {
         const small = document.createElement("canvas");
         const factor = Math.min(1, 180 / Math.max(image.width, image.height));
         small.width = Math.max(1, Math.round(image.width * factor));
@@ -62,6 +69,28 @@
       thumbs.set(id, result);
     }
     return thumbs.get(id);
+  }
+
+  function extractPart(id) {
+    if (id !== pairedArms.id) return library.extract(id);
+    if (!armsImage) {
+      armsImage = Promise.all(armIds.map(arm => library.extract(arm))).then(images => {
+        const layer = document.createElement("canvas");
+        layer.width = 450;
+        layer.height = 245;
+        const context = layer.getContext("2d");
+        images.forEach((image, index) => {
+          const scale = Math.min(145 / image.width, 245 / image.height);
+          const w = image.width * scale, h = image.height * scale;
+          context.drawImage(image, (index ? 377.5 : 72.5) - w / 2, (245 - h) / 2, w, h);
+        });
+        return layer;
+      }).catch(error => {
+        armsImage = undefined;
+        throw error;
+      });
+    }
+    return armsImage;
   }
 
   function captionImage(image) {
@@ -81,7 +110,7 @@
 
   async function loadParts(parts) {
     return Promise.all(parts.map(async (asset, index) =>
-      asset ? {asset, index, image: await library.extract(asset.id)} : null));
+      asset ? {asset, index, image: await extractPart(asset.id)} : null));
   }
 
   function layout(pieces) {
@@ -124,7 +153,10 @@
     if (prop && (!head || fullBody || prop.asset.id !== "chill-body")) {
       const type = prop.asset.propStyle;
       const hair = type === "wig", makeup = type === "makeup";
-      if (head && (hair || makeup)) {
+      if (type === "paired-arms") {
+        const width = head ? Math.min(620, Math.max(392, headW * 1.60)) : 450;
+        put(prop, 360, head ? headY + headH * .33 : face ? 395 : 352, width);
+      } else if (head && (hair || makeup)) {
         const [ax, ay] = head.asset.faceAnchor ?? [.5, .55];
         const headEdit = edits.get("0:" + head.asset.id) ?? unchanged;
         const span = head.asset.faceSpan ?? 1;
@@ -139,8 +171,7 @@
       } else {
         const width = head ? Math.min(165, 200 * prop.image.width / prop.image.height)
           : Math.min(280, 260 * prop.image.width / prop.image.height);
-        const direction = type === "left-hand" ? -1 : 1;
-        put(prop, 360 + direction * headW * .42, head ? headY + headH * .44 : face ? 493 : 352, width);
+        put(prop, 360 + headW * .42, head ? headY + headH * .44 : face ? 493 : 352, width);
       }
     }
     if (caption) put(caption, 360, 637, Math.min(486, 104 * caption.image.width / caption.image.height));
@@ -377,7 +408,8 @@
       const found = parts.map((part, index) => {
         if (part === null) return 0;
         if (!Array.isArray(part) || typeof part[0] !== "string") return -1;
-        return stages[index].items.findIndex(asset => asset?.id === part[0]);
+        const id = index === 2 && armIds.includes(part[0]) ? pairedArms.id : part[0];
+        return stages[index].items.findIndex(asset => asset?.id === id);
       });
       if (found.some(index => index < 0)) return;
       edits.clear();
@@ -385,10 +417,10 @@
       selections = positions.map((position, index) => stages[index].items[position]);
       parts.forEach((part, index) => {
         if (!part || part.length !== 5) return;
-        const [id, x, y, scale, angle] = part;
+        const [, x, y, scale, angle] = part;
         if (![x, y, scale, angle].every(Number.isFinite) || scale < .18 || scale > 3.5
           || Math.abs(x) > size || Math.abs(y) > size) return;
-        edits.set(index + ":" + id, {x, y, scale, angle: angle % (2 * Math.PI)});
+        edits.set(index + ":" + selections[index].id, {x, y, scale, angle: angle % (2 * Math.PI)});
       });
       step = furthest = stages.length - 1;
       return true;
