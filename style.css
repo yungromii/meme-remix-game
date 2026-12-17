@@ -17,6 +17,25 @@ body {
   --page-inset: 70px;
   display: grid; place-items: center; min-height: 100dvh; margin: 0;
   padding-block: var(--page-inset); color: var(--ink); background: var(--bg);
+  isolation: isolate;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  /* A small repeating grain tile. */
+  background-image: url("data:image/png;base64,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");
+  opacity: .22;
+  animation: page-grain .66s steps(1, end) infinite;
+}
+@keyframes page-grain {
+  0% { background-position: 0 0; }
+  16.67% { background-position: 37px 19px; }
+  33.33% { background-position: -16px 42px; }
+  50% { background-position: 23px -29px; }
+  66.67% { background-position: -39px -10px; }
+  83.33% { background-position: 11px 31px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
 }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; cursor: pointer; }
