@@ -1,8 +1,10 @@
 (() => {
   const element = id => document.getElementById(id);
   const canvas = element("preview");
+  const outgoing = element("outgoing");
   const options = element("options");
   const size = canvas.width;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const armIds = ["hair-grow-left-arm", "hair-grow-right-arm"];
   const pairedArms = {id: "hair-grow-arms", name: "Grow Hair — Both Arms", group: "Props", propStyle: "paired-arms"};
   const definitions = library.definitions.flatMap(asset => {
@@ -25,6 +27,7 @@
   let selections = [null, null, null, null];
   let positions = [0, 0, 0, 0];
   let previewRevision = 0;
+  let slideAnimations = [];
   let focusedPart = 0;
   let visiblePieces = [];
   let placedPieces = [];
@@ -255,6 +258,7 @@
 
   function startEdit(event) {
     if (event.button !== 0 || !event.isPrimary) return;
+    stopSlide();
     const point = canvasPoint(event);
     let part = placedPieces.find(piece => piece.index === focusedPart);
     let mode;
@@ -303,13 +307,36 @@
     return parts;
   }
 
-  async function renderPreview() {
+  function stopSlide() {
+    for (const animation of slideAnimations) animation.cancel();
+    slideAnimations = [];
+    outgoing.hidden = true;
+  }
+
+  async function renderPreview(direction = 0) {
     const revision = ++previewRevision;
+    stopSlide();
     try {
       const pieces = await loadParts(previewParts());
-      if (revision === previewRevision) showPreview(pieces);
+      if (revision !== previewRevision) return;
+      if (!direction || reducedMotion.matches) {
+        showPreview(pieces);
+        return;
+      }
+      paint(outgoing, visiblePieces);
+      outgoing.hidden = false;
+      showPreview(pieces);
+      const offset = direction * 100;
+      const timing = {duration: 275, easing: "cubic-bezier(.22,.68,.32,1)", fill: "both"};
+      slideAnimations = [
+        outgoing.animate([{transform: "translateY(0)"}, {transform: `translateY(${-offset}%)`}], timing),
+        canvas.animate([{transform: `translateY(${offset}%)`}, {transform: "translateY(0)"}], timing)
+      ];
+      await Promise.allSettled(slideAnimations.map(animation => animation.finished));
     } catch {
       if (revision === previewRevision) status("This part could not load. Try another one.");
+    } finally {
+      if (revision === previewRevision) stopSlide();
     }
   }
 
@@ -327,17 +354,7 @@
     const index = positions[step];
     thumbnailObserver.disconnect();
     options.replaceChildren(...stage.items.map((item, destination) => {
-      const tile = button("", () => {
-        if (positions[step] === destination) return;
-        options.children[positions[step]].setAttribute("aria-pressed", "false");
-        tile.setAttribute("aria-pressed", "true");
-        positions[step] = destination;
-        element("part-name").textContent = tile.ariaLabel;
-        focusedPart = step;
-        gesture = null;
-        status("");
-        renderPreview();
-      });
+      const tile = button("", () => selectPart(destination));
       tile.className = "option";
       tile.setAttribute("aria-label", item?.name ?? "No " + stage.label.toLowerCase());
       tile.setAttribute("aria-pressed", String(destination === index));
@@ -358,6 +375,31 @@
     options.scrollTop = Math.max(0, selected.offsetTop - (options.clientHeight - selected.offsetHeight) / 2);
     element("part-name").textContent = selected.ariaLabel;
     options.querySelectorAll("img").forEach(image => thumbnailObserver.observe(image));
+  }
+
+  function selectPart(destination, direction = 0) {
+    const previous = positions[step];
+    if (previous === destination) return;
+    const tile = options.children[destination];
+    options.children[previous].setAttribute("aria-pressed", "false");
+    tile.setAttribute("aria-pressed", "true");
+    positions[step] = destination;
+    element("part-name").textContent = tile.ariaLabel;
+    if (direction) {
+      if (options.contains(document.activeElement) && options !== document.activeElement) {
+        tile.focus({preventScroll:true});
+      }
+      const {offsetTop, offsetHeight} = tile;
+      if (offsetTop < options.scrollTop || offsetTop + offsetHeight > options.scrollTop + options.clientHeight) {
+        const top = offsetTop - (options.clientHeight - offsetHeight) / 2;
+        const smooth = Math.abs(destination - previous) === 1 && !reducedMotion.matches;
+        options.scrollTo({top, behavior: smooth ? "smooth" : "auto"});
+      }
+    }
+    focusedPart = step;
+    gesture = null;
+    status("");
+    renderPreview(direction);
   }
 
   function refresh() {
@@ -487,6 +529,13 @@
       return;
     }
     if (isDone()) return;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const direction = event.key === "ArrowUp" ? -1 : 1;
+      const count = stages[step].items.length;
+      selectPart((positions[step] + direction + count) % count, direction);
+      return;
+    }
     if (event.key === "ArrowRight" ||
         (event.key === "Enter" && !event.target.closest("a, #back, #forward, #restart"))) {
       event.preventDefault();

@@ -8,7 +8,7 @@
   <title>Meme Remix</title>
   <link rel="stylesheet" href="style.css?v=scroll">
   <script src="assets.js?v=archive" defer></script>
-  <script src="game.js?v=paired-arms" defer></script>
+  <script src="game.js?v=keyboard-slide" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,7 @@
     <div class="console">
     <section class="display" aria-label="Remix preview">
       <div class="screen">
+        <canvas id="outgoing" width="720" height="720" aria-hidden="true" inert hidden></canvas>
         <canvas id="preview" width="720" height="720" tabindex="0" aria-label="Remix canvas. Drag an asset to move it, the square corner to resize it, or the round handle to rotate it."></canvas>
       </div>
     </section>
