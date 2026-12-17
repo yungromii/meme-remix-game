@@ -322,7 +322,45 @@
   function showPreview(pieces) {
     visiblePieces = pieces;
     placedPieces = paint(canvas, pieces, focusedPart);
+    reportTransform();
   }
+
+  function controlledPart() {
+    if (focusedPart === backgroundIndex) return undefined;
+    const expected = isDone() ? selections[focusedPart]
+      : focusedPart === step ? currentPart() : selections[focusedPart];
+    return placedPieces.find(part => part.index === focusedPart && part.asset === expected);
+  }
+
+  function reportTransform() {
+    const part = controlledPart();
+    const transform = part && (edits.get(part.key) ?? unchanged);
+    const degrees = part && part.angle * 180 / Math.PI;
+    window.dispatchEvent(new CustomEvent("meme-transform-state", {detail: part ? {
+      part: part.key, x: Math.round(part.x), y: Math.round(part.y),
+      size: Math.round(100 * transform.scale), angle: Math.round(((degrees % 360) + 540) % 360 - 180),
+    } : null}));
+  }
+
+  window.addEventListener("meme-transform-query", reportTransform);
+  window.addEventListener("meme-transform-edit", event => {
+    const {part: key, field, value} = event.detail ?? {};
+    const part = controlledPart();
+    if (!part || part.key !== key || !Number.isFinite(value)) return;
+    const edit = {...(edits.get(key) ?? unchanged)};
+    const clamp = (number, min, max) => Math.max(min, Math.min(max, number));
+    if (field === "x" || field === "y") {
+      edit[field] += clamp(value, 20, size - 20) - part[field];
+    } else if (field === "size") {
+      edit.scale = clamp(value / 100, .18, 3.5);
+    } else if (field === "angle") {
+      edit.angle = (edit.angle + clamp(value, -180, 180) * Math.PI / 180 - part.angle) % (2 * Math.PI);
+    } else return;
+    stopSlide();
+    gesture = null;
+    edits.set(key, edit);
+    showPreview(visiblePieces);
+  });
 
   function localPoint(point, part) {
     const dx = point.x - part.x, dy = point.y - part.y;
@@ -490,6 +528,7 @@
     }
     focusedPart = step;
     gesture = null;
+    reportTransform();
     status("");
     renderPreview(direction);
   }
@@ -498,6 +537,7 @@
     status("");
     focusedPart = isDone() ? selections.findLastIndex((part, index) => part && index !== backgroundIndex) : step;
     gesture = null;
+    reportTransform();
     element("finish-actions").hidden = !isDone();
     element("forward").hidden = isDone();
     element("share-url").hidden = true;

@@ -1,4 +1,4 @@
-import { keys, newRoom, openRelay } from "./relay.mjs";
+import { keys, newRoom, openRelay } from "./relay.mjs?v=phone-transform";
 
 const style = document.createElement("link");
 style.rel = "stylesheet";
@@ -25,6 +25,18 @@ const disconnect = panel.querySelector(".online-stop");
 let relay;
 let starting = false;
 let paired = false;
+let stateTimer;
+let pendingState;
+
+window.addEventListener("meme-transform-state", event => {
+  if (!relay) return;
+  pendingState = event.detail;
+  if (stateTimer) return;
+  stateTimer = setTimeout(() => {
+    stateTimer = undefined;
+    relay?.send({type: "state", transform: pendingState});
+  }, 45);
+});
 
 launch.addEventListener("click", async event => {
   event.preventDefault();
@@ -45,7 +57,12 @@ launch.addEventListener("click", async event => {
     relay = await openRelay(room, "host", message => {
       if (message === "hello") {
         relay?.send("ready");
+        window.dispatchEvent(new Event("meme-transform-query"));
         if (!paired) status.textContent = "Phone ready";
+        return;
+      }
+      if (message?.type === "transform") {
+        window.dispatchEvent(new CustomEvent("meme-transform-edit", {detail: message}));
         return;
       }
       if (!keys.has(message)) return;
@@ -71,6 +88,8 @@ launch.addEventListener("click", async event => {
 });
 
 disconnect.addEventListener("click", () => {
+  clearTimeout(stateTimer);
+  stateTimer = undefined;
   relay?.close();
   relay = undefined;
   paired = false;

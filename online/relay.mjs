@@ -70,7 +70,7 @@ export async function openRelay(room, role, onMessage, onState) {
     inputQueue = inputQueue.then(async () => {
       const payload = message.payloadString;
       if (stopped || message.retained || message.destinationName !== receive ||
-          !/^[a-f0-9]{58,250}$/.test(payload) || payload.length % 2) return;
+          !/^[a-f0-9]{58,800}$/.test(payload) || payload.length % 2) return;
       const bytes = fromHex(payload);
       const id = payload.slice(0, 24);
       if (seen.has(id)) return;
@@ -79,7 +79,8 @@ export async function openRelay(room, role, onMessage, onState) {
       }, key, bytes.slice(12));
       const [time, value] = JSON.parse(decoder.decode(plaintext));
       const now = Date.now();
-      if (!Number.isFinite(time) || Math.abs(now - time) > 60000 || typeof value !== "string") return;
+      if (!Number.isFinite(time) || Math.abs(now - time) > 60000 ||
+          (typeof value !== "string" && (!value || typeof value !== "object"))) return;
       for (const [token, expiry] of seen) if (expiry < now) seen.delete(token);
       seen.set(id, now + 120000);
       if (!stopped) onMessage(value);
