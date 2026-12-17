@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#000">
+  <meta name="theme-color" content="#fff">
   <meta name="description" content="Pick a head, swap a face, and build a new meme from the Meme Universe archive.">
   <title>Meme Remix</title>
-  <link rel="stylesheet" href="style.css?v=bases">
+  <link rel="stylesheet" href="style.css?v=share">
   <script src="assets.js?v=bases" defer></script>
-  <script src="game.js?v=bases" defer></script>
+  <script src="game.js?v=share" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -19,6 +19,8 @@
   </header>
   <main class="game-area">
     <button class="arrow outside-back" id="back" type="button" aria-label="Back" title="Back" hidden>←</button>
+    <nav class="steps" id="steps" aria-label="Remix steps"></nav>
+    <button class="arrow outside-forward" id="forward" type="button" aria-label="Forward" title="Forward">→</button>
     <div class="console">
     <section class="display" aria-label="Remix preview">
       <div class="screen">
@@ -27,7 +29,6 @@
       </div>
     </section>
     <section class="controls" aria-label="Character selector">
-      <nav class="steps" id="steps" aria-label="Remix steps"></nav>
       <div class="picker" id="picker" aria-label="Part picker">
         <div class="rail">
           <button class="arrow" id="previous" type="button" aria-label="Previous part">←</button>
@@ -37,7 +38,11 @@
         <span id="part-name" class="sr-only" aria-live="polite"></span>
       </div>
       <div class="actions">
-        <button class="primary" id="download" type="button" hidden>Download PNG</button>
+        <div class="finish-actions" id="finish-actions" hidden>
+          <button class="primary" id="download" type="button">Download PNG</button>
+          <button class="share" id="share" type="button">Share</button>
+        </div>
+        <input id="share-url" type="text" readonly aria-label="Share link" hidden>
         <div class="secondary">
           <button class="quiet" id="skip" type="button" hidden>Skip</button>
           <button class="quiet" id="restart" type="button" hidden>Play again</button>

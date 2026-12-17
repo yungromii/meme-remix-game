@@ -12,7 +12,7 @@
     {label: "Done"},
   ];
   for (const stage of stages) {
-    if (stage.group) stage.items = library.definitions.filter(asset => asset.group === stage.group);
+    if (stage.group) stage.items = [null, ...library.definitions.filter(asset => asset.group === stage.group)];
   }
 
   let step = 0;
@@ -97,7 +97,7 @@
         width: width * edit.scale, height: width * edit.scale * piece.image.height / piece.image.width,
         angle: angle + edit.angle});
     }
-    if (prop?.asset.id === "chill-body" && !fullBody) {
+    if (prop?.asset.id === "chill-body" && head && !fullBody) {
       const shoulder = headY + headH * .39;
       const width = Math.min(headW * .82, (580 - shoulder) * prop.image.width / prop.image.height);
       put(prop, 360, shoulder + width * prop.image.height / prop.image.width / 2, width);
@@ -116,9 +116,13 @@
       put(face, 360 + anchor.x + dx * cos - dy * sin,
         headY + anchor.y + dx * sin + dy * cos, width * anchor.scale, anchor.angle);
     }
-    if (prop && (prop.asset.id !== "chill-body" || fullBody)) {
-      const width = Math.min(165, 200 * prop.image.width / prop.image.height);
-      put(prop, 360 + headW * .42, headY + headH * .44, width);
+    if (!head && face) {
+      put(face, 360, prop ? 270 : 340, Math.min(250, 245 * face.image.width / face.image.height));
+    }
+    if (prop && (!head || fullBody || prop.asset.id !== "chill-body")) {
+      const width = head ? Math.min(165, 200 * prop.image.width / prop.image.height)
+        : Math.min(280, 260 * prop.image.width / prop.image.height);
+      put(prop, 360 + headW * .42, head ? headY + headH * .44 : face ? 493 : 352, width);
     }
     if (caption) put(caption, 360, 637, Math.min(486, 104 * caption.image.width / caption.image.height));
     return placed;
@@ -290,26 +294,33 @@
     const stage = stages[step];
     const index = positions[step];
     const total = stage.items.length;
-    const offsets = total < 3 ? Array.from({length: total}, (_, i) => i - index) : [-1, 0, 1];
-    element("options").replaceChildren(...offsets.map(offset => {
-      const destination = (index + offset + total) % total;
+    const start = Math.max(0, Math.min(index - 1, total - 3));
+    const slots = Array.from({length: Math.min(3, total)}, (_, i) => start + i);
+    element("options").replaceChildren(...slots.map(destination => {
       const item = stage.items[destination];
       const tile = button("", () => {
         if (performance.now() - lastSwipe < 350) return;
-        if (offset === 0) advance(currentPart());
-        else cycle(Math.sign(offset));
+        if (destination === index) advance(currentPart());
+        else cycle(destination - index);
       });
       tile.className = "option";
-      tile.setAttribute("aria-label", item.name);
+      tile.setAttribute("aria-label", item?.name ?? "No " + stage.label.toLowerCase());
       tile.setAttribute("aria-pressed", String(destination === index));
-      if (destination === index) tile.title = "Confirm this part";
-      const image = document.createElement("img");
-      image.alt = "";
-      tile.append(image);
-      thumbnail(item).then(src => { image.src = src; }).catch(() => {});
+      if (destination === index) tile.title = item ? "Confirm this part" : "Continue without this part";
+      if (item) {
+        const image = document.createElement("img");
+        image.alt = "";
+        tile.append(image);
+        thumbnail(item).then(src => { image.src = src; }).catch(() => {});
+      } else {
+        const icon = document.createElement("span");
+        icon.className = "none-icon";
+        icon.setAttribute("aria-hidden", "true");
+        tile.append(icon);
+      }
       return tile;
     }));
-    element("part-name").textContent = currentPart().name;
+    element("part-name").textContent = currentPart()?.name ?? "No " + stage.label.toLowerCase();
   }
 
   function refresh() {
@@ -319,7 +330,9 @@
     queuedDirection = 0;
     focusedPart = isDone() ? selections.findLastIndex(Boolean) : step;
     gesture = null;
-    element("download").hidden = !isDone();
+    element("finish-actions").hidden = !isDone();
+    element("forward").hidden = isDone();
+    element("share-url").hidden = true;
     element("picker").hidden = isDone();
     element("back").hidden = step === 0;
     element("skip").hidden = !stage.optional;
@@ -358,7 +371,7 @@
       paint(canvas, oldPieces, false);
       paint(incoming, newPieces, false);
       incoming.hidden = false;
-      const from = direction * 100;
+      const from = Math.sign(direction) * 100;
       const timing = {duration: 325, easing: "cubic-bezier(.22,.68,.32,1)", fill: "both"};
       animations = [
         canvas.animate([{transform: "translateX(0)"}, {transform: `translateX(${-from}%)`}], timing),
@@ -382,6 +395,60 @@
     selections[step] = part;
     if (step === furthest) furthest++;
     goTo(step + 1);
+  }
+
+  function remixUrl() {
+    const parts = selections.map((asset, index) => {
+      if (!asset) return null;
+      const edit = edits.get(index + ":" + asset.id);
+      if (!edit) return [asset.id];
+      return [asset.id, ...[edit.x, edit.y, edit.scale, edit.angle].map(v => Math.round(v * 10000) / 10000)];
+    });
+    const result = new URL(location.pathname, location.origin);
+    result.hash = "remix=" + encodeURIComponent(JSON.stringify(parts));
+    return result.toString();
+  }
+
+  function openSharedRemix() {
+    if (!location.hash.startsWith("#remix=")) return;
+    try {
+      const parts = JSON.parse(decodeURIComponent(location.hash.slice(7)));
+      if (!Array.isArray(parts) || parts.length !== selections.length) return;
+      const found = parts.map((part, index) => {
+        if (part === null) return 0;
+        if (!Array.isArray(part) || typeof part[0] !== "string") return -1;
+        return stages[index].items.findIndex(asset => asset?.id === part[0]);
+      });
+      if (found.some(index => index < 0)) return;
+      edits.clear();
+      positions = found;
+      selections = positions.map((position, index) => stages[index].items[position]);
+      parts.forEach((part, index) => {
+        if (!part || part.length !== 5) return;
+        const [id, x, y, scale, angle] = part;
+        if (![x, y, scale, angle].every(Number.isFinite) || scale < .18 || scale > 3.5
+          || Math.abs(x) > size || Math.abs(y) > size) return;
+        edits.set(index + ":" + id, {x, y, scale, angle: angle % (2 * Math.PI)});
+      });
+      step = furthest = stages.length - 1;
+      return true;
+    } catch {
+      // An invalid link leaves a new remix ready to start.
+    }
+  }
+
+  async function share() {
+    const url = remixUrl();
+    const field = element("share-url");
+    field.value = url;
+    field.hidden = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      status("Remix link copied.");
+    } catch {
+      field.select();
+      status("Copy this link to share your remix.");
+    }
   }
 
   async function download() {
@@ -428,6 +495,8 @@
   element("previous").addEventListener("click", () => cycle(-1));
   element("next").addEventListener("click", () => cycle(1));
   element("download").addEventListener("click", download);
+  element("share").addEventListener("click", share);
+  element("forward").addEventListener("click", () => advance(currentPart()));
   element("skip").addEventListener("click", () => advance(null));
   element("back").addEventListener("click", () => goTo(step - 1));
   element("restart").addEventListener("click", () => {
@@ -435,11 +504,12 @@
     selections = [null, null, null, null];
     positions = [0, 0, 0, 0];
     edits.clear();
+    if (location.hash.startsWith("#remix=")) history.replaceState(null, "", location.pathname);
     refresh();
   });
   document.addEventListener("keydown", event => {
     if (event.altKey || event.ctrlKey || event.metaKey || isDone()) return;
-    if (event.key === "Enter" && !event.target.closest("a, #back, #skip, #restart")){
+    if (event.key === "Enter" && !event.target.closest("a, #back, #forward, #skip, #restart")){
       event.preventDefault();
       if (!event.repeat) advance(currentPart());
       return;
@@ -454,5 +524,7 @@
   canvas.addEventListener("pointerup", endEdit);
   canvas.addEventListener("lostpointercapture", () => { gesture = null; });
   enableSwipe(element("picker"));
+  window.addEventListener("hashchange", () => { if (openSharedRemix()) refresh(); });
+  openSharedRemix();
   refresh();
 })();
