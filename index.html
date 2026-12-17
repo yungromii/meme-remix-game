@@ -9,6 +9,9 @@
   <link rel="stylesheet" href="style.css?v=background">
   <script src="assets.js?v=archive" defer></script>
   <script src="game.js?v=clean-cap" defer></script>
+  <script type="module">
+    if (location.protocol === "https:") import("./online/host.mjs");
+  </script>
 </head>
 <body>
   <header class="topbar">

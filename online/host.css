@@ -1,0 +1,22 @@
+.online-controller { position: fixed; left: var(--corner-inline); bottom: 16px; z-index: 3; }
+.online-pair {
+  display: inline-block; padding: 6px 9px; border: 1px solid var(--case-edge); border-radius: 8px;
+  background: #fff; box-shadow: 3px 4px 3px #a9b3d2; font-size: 11px; text-decoration: none;
+}
+.online-pair:hover { background: var(--panel); }
+.online-controller dialog {
+  padding: 19px 24px 16px; border: 1px solid var(--case-edge); border-radius: 14px;
+  background: #fff; color: var(--ink); box-shadow: 3px 4px 3px #a9b3d2; text-align: center;
+}
+.online-controller dialog::backdrop { background: rgb(21 22 36 / 20%); }
+.online-controller form { position: absolute; top: 4px; right: 4px; }
+.online-controller form button {
+  width: 23px; height: 23px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff;
+}
+.online-controller img { display: block; width: 195px; height: 195px; margin: 2px auto 0; image-rendering: pixelated; }
+.online-controller p { margin: 5px 0; font-size: 13px; }
+.online-link { font-size: 12px; text-underline-offset: 2px; }
+.online-stop {
+  display: block; margin: 10px auto 0; padding: 4px 6px; border: 1px solid var(--line);
+  border-radius: 5px; background: var(--panel); font-size: 11px;
+}
