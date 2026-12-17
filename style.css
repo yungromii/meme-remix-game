@@ -14,7 +14,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
-  --page-inset: 70px;
+  --page-inset: 72px;
+  position: relative;
   display: grid; place-items: center; min-height: 100dvh; margin: 0;
   padding-block: var(--page-inset); color: var(--ink); background: var(--bg);
   isolation: isolate;
@@ -80,7 +81,7 @@ a { color: inherit; }
 .display, .controls {
   min-width: 0; border: 1px solid var(--case-edge); border-radius: var(--frame-radius);
 }
-.display, .controls, .steps {
+.display, .controls, .steps, .key-guide {
   box-shadow: 3px 4px 3px #a9b3d2;
 }
 .display {
@@ -188,15 +189,29 @@ a { color: inherit; }
   width: max-content; max-width: 100%; padding: 5px 8px; border-radius: 5px; background: #252830;
 }
 .actions:has(#share-url:not([hidden])) .status { bottom: calc(100% + 54px); }
+.key-guide {
+  position: absolute; inset: auto 14px 14px auto;
+  display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 8px;
+  padding: 6px 8px; border: 1px solid var(--case-edge); border-radius: 10px;
+  background: var(--panel); color: var(--ink); font-size: 11px; line-height: 1.15;
+}
+.key-guide > span { display: flex; align-items: center; gap: 4px; }
+.key-guide kbd {
+  display: grid; place-items: center; width: 17px; height: 17px;
+  border: 1px solid #969fbd; border-radius: 4px; background: #f4f6fc;
+  font: 500 11px ui-monospace, Menlo, monospace;
+}
 @media (min-width: 1100px) {
-  body { --page-inset: 18px; }
   .topbar {
     position: absolute; inset: 20px auto auto 24px; display: grid; align-content: start;
     min-height: 0; padding: 0; gap: 6px; border: 0;
   }
 }
+@media (min-width: 1100px) and (width >= calc(100dvh + 520px)) {
+  body { --page-inset: 28px; }
+}
 @media (max-width: 600px) {
-  body { --page-inset: 51px; }
+  body { --page-inset: 66px; }
   .topbar { min-height: 43px; padding-inline: 13px; }
   .wordmark { font-size: 17px; }
   .game-area {
